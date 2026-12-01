@@ -622,6 +622,14 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .rng-tog.on{opacity:1;background:var(--info-bg);border-color:transparent;color:var(--info)}
 .rng-tog i{font-size:10px}
 .phase .rng-bar{margin:10px 0 2px}
+.rev-pop{width:420px;max-width:420px}
+.rev{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border-lt);font-size:13px}
+.rev b{font-weight:600;min-width:44px}
+.rev .grow{display:flex;flex-direction:column;min-width:0}
+.rev .grow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rev small{color:var(--t3);font-size:11.5px}
+.rev.cur{background:var(--bg-soft);border-radius:8px;padding:8px 10px;border-top:none}
+.rev .btn{padding:3px 9px}
 
 </style>
 </head>
@@ -1428,7 +1436,7 @@ function vHome() {
     <div class="card stat"><div class="lbl">Scopes in pricing model</div><div class="v">${inModel().length}</div></div>
   </div>
   <div class="card">${list.length ? `<table class="tbl"><thead><tr><th>Project</th><th>Client</th><th>Status</th><th>Shape</th><th class="r">Weeks</th><th class="r">Margin</th><th class="r">Total ex GST</th><th>Updated</th><th></th></tr></thead><tbody>
-    ${list.map(s => { const t = totals(s); return `<tr class="click" data-act="open" data-id="${s.id}"><td><b style="font-weight:500">${esc(s.name)}</b><div class="hint">${esc(tpl(s.type).name)} · ${esc(s.size || '')}</div></td><td class="muted">${esc(clientName(s) || '—')}</td><td><span class="pill st-${s.status}">${s.status}</span></td><td><span class="spark">${s.phases.map((p, i) => `<i title="${esc(p.name)} ${money(t.phasesClient[i])}" style="flex:${t.phasesClient[i] || 0.01};background:${p.color}"></i>`).join('')}</span></td><td class="r num muted">${s.weeks}</td><td class="r num ${t.margin >= 0 ? 'margin-pos' : 'margin-neg'}">${Math.round(t.marginPct * 100)}%</td><td class="r num"><b style="font-weight:600">${rangeOn(s) ? (() => { const rg = totalsRange(s, t); return mr(rg.lo, rg.hi); })() : money(t.ex)}</b></td><td class="faint">${fmtDate(s.updated)}</td><td class="r" style="white-space:nowrap"><button class="ib" title="Duplicate" data-act="dup" data-id="${s.id}"><i class="fa-regular fa-copy"></i></button><button class="ib del" title="Delete" data-act="delscope" data-id="${s.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`; }).join('')}
+    ${list.map(s => { const t = totals(s); return `<tr class="click" data-act="open" data-id="${s.id}"><td><b style="font-weight:500">${esc(s.name)}</b><div class="hint">${esc(tpl(s.type).name)} · ${esc(s.size || '')}${(s.rev || 1) > 1 ? ` · Rev ${s.rev}` : ''}</div></td><td class="muted">${esc(clientName(s) || '—')}</td><td><span class="pill st-${s.status}">${s.status}</span></td><td><span class="spark">${s.phases.map((p, i) => `<i title="${esc(p.name)} ${money(t.phasesClient[i])}" style="flex:${t.phasesClient[i] || 0.01};background:${p.color}"></i>`).join('')}</span></td><td class="r num muted">${s.weeks}</td><td class="r num ${t.margin >= 0 ? 'margin-pos' : 'margin-neg'}">${Math.round(t.marginPct * 100)}%</td><td class="r num"><b style="font-weight:600">${rangeOn(s) ? (() => { const rg = totalsRange(s, t); return mr(rg.lo, rg.hi); })() : money(t.ex)}</b></td><td class="faint">${fmtDate(s.updated)}</td><td class="r" style="white-space:nowrap"><button class="ib" title="Duplicate" data-act="dup" data-id="${s.id}"><i class="fa-regular fa-copy"></i></button><button class="ib del" title="Delete" data-act="delscope" data-id="${s.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`; }).join('')}
   </tbody></table>` : `<div class="empty"><h3>${S.scopes.length ? 'No matches' : 'No estimates yet'}</h3><p>${S.scopes.length ? 'Try a different search.' : 'Start from a brief.'}</p></div>`}</div>`];
 }
 
@@ -1567,6 +1575,63 @@ function vReview(d) {
 }
 const rvOpen = new Set();
 
+/* ---- revisions: frozen copies of the estimate you can refer back to ---- */
+const snapOf = s => { const c = clone(s); delete c.revisions; delete c.chat; return c; };
+function saveRevision(s, note) {
+  s.revisions = s.revisions || [];
+  const n = s.rev || 1, t = totals(s);
+  s.revisions.push({ id: uid(), n, note: note || '', at: Date.now(), total: Math.round(t.ex), range: rangeOn(s) ? (() => { const r = totalsRange(s, t); return [Math.round(r.lo), Math.round(r.hi)]; })() : null, status: s.status, data: { ...snapOf(s), rev: n } });
+  s.rev = n + 1;
+  return n;
+}
+function revChip(s) {
+  const revs = (s.revisions || []).slice().reverse(), now = Math.round(totals(s).ex);
+  return `<span class="hov chipbtn"><i class="fa-solid fa-code-branch"></i>Rev ${s.rev || 1}${revs.length ? ` <span class="faint">· ${revs.length} saved</span>` : ''}
+    <div class="pop pop-l rev-pop"><div class="pop-h">Revisions</div>
+      <div class="rev cur"><b>Rev ${s.rev || 1}</b><span class="grow">Working copy</span><span class="num">${money(now)}</span></div>
+      ${revs.map((r, i) => { const prev = revs[i + 1]; const dl = prev ? r.total - prev.total : null; return `<div class="rev"><b>Rev ${r.n}</b><span class="grow"><span>${esc(r.note || 'Saved revision')}</span><small>${fmtDate(r.at)} · ${new Date(r.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}${dl ? ` · ${dl > 0 ? '+' : '−'}${money(Math.abs(dl)).replace('−', '')}` : ''}</small></span><span class="num">${r.range ? mr(r.range[0], r.range[1]) : money(r.total)}</span><button class="btn sm" data-act="revview" data-id="${r.id}">View</button></div>`; }).join('') || '<p class="hint">No saved revisions yet. Save one before sending changes to the client so you can always refer back.</p>'}
+      <button class="btn sm pri" style="margin-top:10px;width:100%;justify-content:center" data-act="revsave"><i class="fa-solid fa-floppy-disk"></i>Save Rev ${s.rev || 1} & keep working</button>
+    </div></span>`;
+}
+function revSaveModal() {
+  const s = cur();
+  modal(`<h2>Save Rev ${s.rev || 1}</h2><p class="hint">Freezes a copy of this estimate as it is now. You keep working on the same content as Rev ${(s.rev || 1) + 1}.</p>
+    <label class="field" style="margin-top:14px"><span>What changed? (optional)</span><input class="in" id="revNote" placeholder="e.g. Sent to client · Reduced social scope after feedback"></label>
+    <div class="acts"><button class="btn" data-x="no">Cancel</button><button class="btn pri" data-x="yes">Save revision</button></div>`, (m, close) => {
+    const go_ = () => { histMark(); const n = saveRevision(s, m.querySelector('#revNote').value.trim()); touch(); close(); render(); toast(`Rev ${n} saved — now working on Rev ${s.rev}`); };
+    m.querySelector('[data-x=no]').onclick = close; m.querySelector('[data-x=yes]').onclick = go_;
+    m.querySelector('#revNote').addEventListener('keydown', e => { if (e.key === 'Enter') go_(); });
+    setTimeout(() => m.querySelector('#revNote').focus(), 50);
+  });
+}
+function revViewModal(id) {
+  const s = cur(), r = (s.revisions || []).find(x => x.id === id); if (!r) return;
+  const snap = { ...r.data, _printDate: r.at };
+  modal('', (m, close) => {
+    m.classList.add('send-modal');
+    m.innerHTML = `<div class="send"><div class="send-l">
+      <div class="eyebrow">Revision ${r.n} · read only</div><h2>${esc(r.data.name)}</h2>
+      <p class="muted">${fmtDate(r.at)} · ${r.range ? mr(r.range[0], r.range[1]) : money(r.total)} ex GST</p>
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      <div class="kv"><span>Working copy now</span><b class="num">${money(totals(s).ex)}</b></div>
+      <div class="kv"><span>Difference</span><b class="num">${(() => { const dl = Math.round(totals(s).ex) - r.total; return (dl >= 0 ? '+' : '−') + money(Math.abs(dl)).replace('−', ''); })()}</b></div>
+      <div class="send-acts" style="flex-wrap:wrap"><button class="btn pri" data-x="pdf"><i class="fa-solid fa-file-pdf"></i>Download Rev ${r.n} PDF</button><button class="btn" data-x="restore"><i class="fa-solid fa-clock-rotate-left"></i>Restore as working copy</button></div>
+      <p class="hint">Restoring saves the current working copy as a revision first, so nothing is lost.</p>
+    </div><div class="send-r"><div class="paper"><div class="paper-in">${sowHTML(snap)}</div></div></div><button class="ib send-x" data-x="close"><i class="fa-solid fa-xmark"></i></button></div>`;
+    m.addEventListener('click', e => {
+      const x = e.target.closest('[data-x]')?.dataset.x;
+      if (x === 'close') close();
+      if (x === 'pdf') printScope(snap, `Rev ${r.n}`);
+      if (x === 'restore') {
+        histMark(); const keep = { revisions: s.revisions, chat: s.chat, id: s.id };
+        saveRevision(s, `Auto-saved before restoring Rev ${r.n}`);
+        const next = s.rev; Object.keys(s).forEach(k => delete s[k]); Object.assign(s, clone(r.data), { id: keep.id, revisions: keep.revisions, chat: keep.chat, rev: next, updated: Date.now() });
+        touch(); close(); openItems.clear(); render(); toast(`Rev ${r.n} restored as Rev ${next}`);
+      }
+    });
+  });
+}
+
 /* ---- step 4: review & send ---- */
 function sowHTML(s, split) {
   const t = totals(s), st = S.settings, rg = rangeOn(s) ? totalsRange(s, t) : null; let n = 0;
@@ -1577,7 +1642,7 @@ function sowHTML(s, split) {
     if (st.sowAM && p.items.some(i => i.kind === 'am' || i.kind === 'wip')) items.push('Account management & WIP meetings');
     return `<div class="sow-ph"><div class="l"><div class="pn">${esc(label)}</div>${st.sowDesc && p.desc ? `<div class="pd">${esc(p.desc)}</div>` : ''}${items.length ? `<ul class="sil">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div><div class="sfee">${rg && p.ranged ? `${money2(rg.ph[i][0])} – ${money2(rg.ph[i][1])}` : money2(t.phasesClient[i])}</div></div>`;
   }).join('');
-  const top = `<div class="sow-top"><div class="sow-logo">${logoHTML()}</div><div class="sow-title"><b>Scope of Work</b><span>${fmtDate(Date.now())}</span></div></div>
+  const top = `<div class="sow-top"><div class="sow-logo">${logoHTML()}</div><div class="sow-title"><b>Scope of Work</b><span>${(s.rev || 1) > 1 ? `Rev ${s.rev} · ` : ''}${fmtDate(s._printDate || Date.now())}</span></div></div>
   <div class="sow-parties"><div>${esc(co.name || s.client || '')}${co.address ? '\n' + esc(co.address) : ''}${co.abn ? '\n' + esc(co.abn) : ''}</div><div>${esc(st.company)}\n${esc(st.address)}\n${esc(st.abn)}</div></div>
   <div class="sow-head"><span>${esc(s.name)}</span><span>Fee</span></div>
   ${s.overview ? `<p class="sow-ov">${esc(s.overview)}</p>` : ''}
@@ -1626,7 +1691,7 @@ function sendModal() {
       const x = e.target.closest('[data-x]')?.dataset.x;
       if (x === 'close') close();
       if (x === 'pdf') { exportPDF(); }
-      if (x === 'sent') { histMark(); s.status = 'sent'; touch(); draw(m); render(); toast('Marked as sent'); }
+      if (x === 'sent') { histMark(); s.status = 'sent'; const n = saveRevision(s, 'Sent to client'); touch(); draw(m); render(); toast(`Marked as sent · saved as Rev ${n}`); }
       if (e.target.closest('[data-act]')) setTimeout(() => { close(); }, 0);
     });
   });
@@ -1687,6 +1752,7 @@ function vEdit() {
       <div class="ed-sub">
         <span class="hov chipbtn"><i class="fa-regular fa-building"></i>${esc(clientName(s) || 'Add client')}<div class="pop pop-l" style="width:300px">${clientPop(s)}</div></span>
         <select class="pill st-${s.status}" data-fc="scope.status">${['draft', 'sent', 'won', 'lost'].map(x => `<option ${s.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        ${revChip(s)}
         <span class="faint">${esc(tpl(s.type).name)} · ${esc(s.size || '')} · edited ${fmtAgo(s.updated)}</span>
       </div></div>
     <span class="grow"></span>
@@ -2365,6 +2431,11 @@ function fitOnePage(s) {
   return { pages: need < minZ ? Math.ceil(minZ / need) + 1 : 2, zoom: z };
 }
 function buildPrint(s) { return fitOnePage(s); }
+function printScope(s, tag) {
+  buildPrint(s);
+  const old = document.title; document.title = `${S.settings.agency} Scope of Work - ${clientName(s) ? clientName(s) + ' - ' : ''}${s.name}${tag ? ' - ' + tag : ''}`;
+  setTimeout(() => { try { window.print(); } catch (e) { toast('Printing is blocked here'); } document.title = old; }, 100);
+}
 function exportPDF() {
   const s = cur(); if (!s) return; buildPrint(s);
   const old = document.title; document.title = `${S.settings.agency} Scope of Work - ${clientName(s) ? clientName(s) + ' - ' : ''}${s.name}`;
@@ -2409,6 +2480,8 @@ const ACT = {
   rvweeks: a => { const rv = window._draft.review; rv.weeks = Math.max(1, rv.weeks + +a.dataset.d); rv.weeksSource = 'Set by you'; render(); },
   rvinclude: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.on = true; r.missed = false; render(); },
   send: () => sendModal(),
+  revsave: () => revSaveModal(),
+  revview: a => revViewModal(a.dataset.id),
   phrange: a => { const p = findPhase(a.dataset.pid); histMark(); p.ranged = !p.ranged; touch(); render(); toast(p.ranged ? `${p.name} quoted as a range` : `${p.name} back to a fixed price`); },
   rngall: a => {
     const p = findPhase(a.dataset.pid), lo = +(document.querySelector(`[data-rng-lo="${p.id}"]`)?.value || 0), hi = +(document.querySelector(`[data-rng-hi="${p.id}"]`)?.value || 0); UI.rlo = lo; UI.rhi = hi; saveUI(); histMark();
@@ -2437,7 +2510,7 @@ const ACT = {
     UI[k] = v; saveUI(); render();
   },
   libtab: a => { UI.libTab = a.dataset.v; saveUI(); render(); },
-  dup: a => { const c = clone(S.scopes.find(x => x.id === a.dataset.id)); c.id = uid(); c.name += ' (copy)'; c.status = 'draft'; c.created = c.updated = Date.now(); S.scopes.push(c); save(); render(); toast('Duplicated'); },
+  dup: a => { const c = clone(S.scopes.find(x => x.id === a.dataset.id)); c.id = uid(); c.name += ' (copy)'; c.revisions = []; c.rev = 1; c.chat = []; c.status = 'draft'; c.created = c.updated = Date.now(); S.scopes.push(c); save(); render(); toast('Duplicated'); },
   delscope: async a => { if (await confirmBox('Delete this estimate?')) { S.scopes = S.scopes.filter(x => x.id !== a.dataset.id); save(); render(); } },
   readbrief: readBrief,
   rvback: () => { window._draft.review = null; render(); },
