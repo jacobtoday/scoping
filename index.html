@@ -1193,18 +1193,32 @@ function citeOK(lines, refs, quote) {
   return !quote || inBrief(quote, txt) || inBrief(quote, lines.join('\n'));
 }
 
+const _forcedOK = {};   // remembers which models reject a forced tool_choice
 async function callAITool(system, user, tool, maxTokens = 12000, model) {
-  const body = { model: model || S.settings.model || 'claude-sonnet-5-5', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }], tools: [tool], tool_choice: { type: 'tool', name: tool.name } };
-  const r = S.settings.apiKey
-    ? await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': S.settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) })
-    : await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch (e) {} throw new Error(`AI request failed (${r.status})${m ? ': ' + m : ''}`); }
+  model = model || S.settings.model || 'claude-sonnet-5-5';
+  const send = async forced => {
+    const body = { model, max_tokens: maxTokens, messages: [{ role: 'user', content: user }], tools: [tool],
+      system: system + `\n\nRespond ONLY by calling the ${tool.name} tool once, with every field filled. No other text.`,
+      tool_choice: forced ? { type: 'tool', name: tool.name } : { type: 'auto' } };
+    return S.settings.apiKey
+      ? fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': S.settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) })
+      : fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  };
+  const errOf = async r => { let m = ''; try { m = (await r.json()).error?.message || ''; } catch (e) {} return m; };
+  let r = await send(_forcedOK[model] !== false), m = '';
+  if (!r.ok) {
+    m = await errOf(r);
+    if (r.status === 400 && /tool_choice/i.test(m)) { _forcedOK[model] = false; r = await send(false); m = r.ok ? '' : await errOf(r); }
+    if (!r.ok) throw new Error(`AI request failed (${r.status})${m ? ': ' + m : ''}`);
+  }
   const j = await r.json();
   if (j.stop_reason === 'max_tokens') throw new Error('The brief was too long for one read — try splitting it');
-  const tu = (j.content || []).find(c => c.type === 'tool_use');
+  const tu = (j.content || []).find(c => c.type === 'tool_use' && c.name === tool.name) || (j.content || []).find(c => c.type === 'tool_use');
   if (tu) return tu.input;
-  const txt = (j.content || []).map(c => c.text || '').join('');   // older server.js that drops tools
-  return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+  const txt = (j.content || []).map(c => c.text || '').join('');
+  const s = txt.indexOf('{'), e = txt.lastIndexOf('}');
+  if (s < 0 || e < s) throw new Error('The AI replied without structured results — try again');
+  return JSON.parse(txt.slice(s, e + 1));
 }
 const S_STR = { type: 'string' }, S_NUM = { type: ['number', 'null'] }, S_LINES = { type: 'array', items: { type: 'integer' }, description: 'brief line numbers (L#) this came from' };
 const CATS = ['strategy', 'research', 'campaign idea', 'brand identity', 'design', 'copywriting', 'social', 'digital ads', 'web', 'email', 'video', 'motion', 'photography', 'tv', 'radio', 'out of home', 'print', 'packaging', 'presentation', 'event', 'other'];
