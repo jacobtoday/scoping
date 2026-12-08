@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: MODELS.includes(j.model) ? j.model : MODELS[0], max_tokens: Math.min(+j.max_tokens || 2000, 8000), system: j.system, messages: j.messages }),
+        body: JSON.stringify({ model: MODELS.includes(j.model) ? j.model : MODELS[0], max_tokens: Math.min(+j.max_tokens || 2000, 16000), system: j.system, messages: j.messages, ...(Array.isArray(j.tools) ? { tools: j.tools } : {}), ...(j.tool_choice ? { tool_choice: j.tool_choice } : {}) }),
       });
       res.writeHead(r.status, { 'content-type': 'application/json' });
       return res.end(await r.text());
