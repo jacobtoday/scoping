@@ -496,7 +496,22 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .drop-brief textarea{border:none;min-height:340px;font-size:14.5px;line-height:1.6;padding:16px 18px;box-shadow:none!important;background:transparent;resize:vertical}
 .db-bar{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--border-lt)}
 .db-bar .upl{border-style:solid}
-.nb-side{padding-top:64px}
+.nb-side{padding-top:64px;position:sticky;top:70px;align-self:start}
+.nb-sec{margin-top:26px}
+.nb-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}.nb-h h3{font-size:15px;font-weight:500}
+.nb-n{width:22px;height:22px;border-radius:50%;background:var(--t1);color:#fff;font-size:11.5px;display:grid;place-items:center;flex:none}
+.ph-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.phc{border:1px solid var(--border-str);background:#fff;border-radius:99px;padding:6px 13px;font-size:13px;color:var(--t3);text-decoration:line-through;text-decoration-color:var(--t4)}
+.phc.on{background:var(--t1);color:#fff;border-color:var(--t1);text-decoration:none}.phc i{font-size:10px;margin-right:6px}
+.ph-add{display:inline-flex;gap:4px}.ph-add .in{width:150px;padding:6px 10px;font-size:13px}
+.dl-list{display:flex;flex-direction:column;gap:6px}
+.dl-row{display:grid;grid-template-columns:minmax(0,1.3fr) auto 54px minmax(0,1fr) 18px 30px;gap:8px;align-items:center;background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px 8px}
+.dl-row .in{border-color:transparent;box-shadow:none;background:transparent}.dl-row .in:focus{border-color:var(--border-str);background:#fff}
+.dl-q{width:34px;text-align:center;border:none;background:transparent;font:inherit;font-weight:600}
+.dl-u{font-size:12px}.dl-m{color:var(--t4);font-size:11px;text-align:center}
+.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.quick .lbl{margin-right:4px}
+.nb .drop-brief textarea{min-height:200px}
+#livechips .sugg{margin:0}
 .nb-side .lbl{margin-bottom:10px}
 .tags.col{flex-direction:column;align-items:flex-start;gap:7px}
 .tags.col .tag{font-size:13px;padding:5px 10px;background:#fff;border:1px solid var(--border)}
@@ -632,6 +647,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .rev .btn{padding:3px 9px}
 .reader{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border-radius:10px;font-size:13px}
 .reader.ok{background:#F1ECFA;color:#5B3FB0}.reader.warn{background:var(--warning-bg);color:var(--warning)}.reader.bad{background:var(--danger-bg);color:var(--danger)}
+.linkbtn{background:none;border:none;padding:0 0 0 6px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .rv-flag{font-size:12px;color:#5B3FB0;margin-top:3px}.rv-flag i{margin-right:6px;font-size:10px}
 .lref{font-weight:600;color:var(--t2);font-size:11px;margin-left:4px}
 .rv-src .q[data-act]{cursor:pointer}.rv-src .q[data-act]:hover{color:var(--t1)}
@@ -685,6 +701,12 @@ const BORN_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1841.72 
 
 /* ---------------- seed (from Born quote templates) ---------------- */
 const T = { SD: 'Strategy Director', CD: 'Creative Director', DD: 'Design Director', AD: 'Art Director', CW: 'Copywriter', ST: 'Strategist', DES: 'Designer', DM: 'Digital Marketer', AM: 'Account Manager', DEV: 'Developer', MO: 'Motion Designer' };
+const TIERS = [['founder', 'Founder'], ['senior', 'Senior / Director'], ['junior', 'Junior / Mid'], ['custom', 'Custom rate']];
+const tierGuess = t => /founder/i.test(t || '') ? 'founder' : /director|senior|lead|head/i.test(t || '') ? 'senior' : 'junior';
+const CONT_NOTE = `All projects must include a 10% contingency allowance in the scope and budget approved by the client before work begins.
+This allowance covers minor changes, additional revisions and unforeseen requirements that arise during the project. It is not invoiced upfront or automatically charged.
+We will flag any additional work and its cost before drawing on the contingency, and only invoice the amount used.
+Significant changes to the brief, new deliverables or work exceeding the contingency allowance require a separate quote and approval.`;
 const SEED_PEOPLE = [[T.SD, 240, 95], [T.CD, 240, 95], [T.DD, 240, 95], [T.AD, 200, 95], [T.CW, 200, 95], [T.ST, 200, 70], [T.DES, 200, 50], [T.DM, 200, 50], [T.AM, 200, 80], [T.DEV, 200, 95], [T.MO, 200, 70]];
 const DEFAULT_NOTES = `Third-party costs (printing, media, stock imagery, talent, licensing) are excluded unless listed.
 This estimate is valid for 30 days.`;
@@ -760,13 +782,13 @@ const SEED_EXTERNALS = [
 ];
 const DEFAULT_SETTINGS = {
   agency: 'Born', company: 'Born Agency Pty Ltd', address: '507 Crown Street\nSurry Hills NSW 2010', abn: 'ABN 18 661 056 631',
-  gst: 10, round: 10, markup: 30, amPct: 10, amMin: 1, wipHours: 1, amTitle: T.AM,
+  gst: 10, round: 10, markup: 30, amPct: 10, amMin: 0, wipHours: 0, amBasis: 'fee', amTitle: T.AM, tiers: { founder: 450, senior: 350, junior: 250 }, contingency: 10, contNote: CONT_NOTE,
   sowNote: '*The scope includes 2 rounds of changes on all deliverables',
   terms: 'By approving this quote you are agreeing to our Terms and Conditions set out at:\nhttps://www.borntheagency.com/termsconditions',
   sowNumber: true, minScale: 75, sowDesc: true, sowAM: false, ai: true, apiKey: '', model: 'claude-sonnet-5-5', readModel: 'claude-opus-5-5', notes: DEFAULT_NOTES, calibrate: true,
 };
 const clone = o => JSON.parse(JSON.stringify(o));
-function seedPeople() { return SEED_PEOPLE.map(([title, rate, cost]) => ({ id: uid(), name: '', title, rate, cost })); }
+function seedPeople() { return SEED_PEOPLE.map(([title, rate, cost]) => { const tier = tierGuess(title); return { id: uid(), name: '', title, tier, rate: DEFAULT_SETTINGS.tiers[tier], cost }; }); }
 function seed() {
   return { version: 3, settings: { ...DEFAULT_SETTINGS }, people: seedPeople(), templates: clone(SEED_TEMPLATES), library: clone(SEED_LIBRARY), externals: clone(SEED_EXTERNALS), clients: [], past: [], scopes: [] };
 }
@@ -793,6 +815,17 @@ function normalize(d) {
   (d.scopes || []).forEach(s => normScope(s, d));
   d.version = 3; return d;
 }
+/* Dec 2026: tiered rates, AM as 10% of fees, separate 10% contingency.
+   Sent/won scopes keep the rates they were quoted at. */
+function migrate1215() {
+  const st = S.settings; if (st.mig1215) return false;
+  const freeze = s => (s?.phases || []).forEach(p => p.items.forEach(i => i.lines.forEach(l => { if (l.type !== 'ext' && !isNum(l.rate)) l.rate = +person(l.personId).rate || 0; })));
+  S.scopes.forEach(s => { if (s.status !== 'draft') freeze(s); (s.revisions || []).forEach(r => freeze(r.data)); });
+  st.tiers = { founder: 450, senior: 350, junior: 250, ...(st.tiers || {}) };
+  S.people.forEach(p => { p.tier = p.tier || tierGuess(p.title); if (p.tier !== 'custom') p.rate = st.tiers[p.tier]; });
+  Object.assign(st, { amBasis: 'fee', amPct: 10, amMin: 0, wipHours: 0, contingency: 10, contNote: st.contNote || CONT_NOTE, mig1215: true });
+  return true;
+}
 function normScope(s, d = S) {
   const map = d?.settings?.personMap || {};
   s.weeks = s.weeks || s.signals?.weeks || 6; s.team = s.team || []; s.clientCo = s.clientCo || { name: '', address: '', abn: '' };
@@ -804,6 +837,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
+try { migrate1215(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -888,6 +922,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
+    try { migrate1215(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
@@ -945,14 +980,14 @@ const phaseCalc = p => p.items.reduce((a, i) => a + i.lines.reduce((b, l) => b +
 const phaseCostSum = p => p.items.reduce((a, i) => a + i.lines.reduce((b, l) => b + lineCost(l), 0), 0);
 const phaseInternal = p => isNum(p.override) ? +p.override : phaseCalc(p);
 const roundTo = n => { const r = +S.settings.round || 1; return Math.round(n / r) * r; };
-const clientPhase = (s, p) => roundTo(phaseInternal(p) * (1 + (+s.contingency || 0) / 100));
+const clientPhase = (s, p) => roundTo(phaseInternal(p));
 function totals(s) {
   const phasesClient = s.phases.map(p => clientPhase(s, p));
-  const sub = phasesClient.reduce((a, b) => a + b, 0), disc = +s.discount || 0, ex = sub - disc, gst = ex * (+S.settings.gst || 0) / 100;
+  const sub = phasesClient.reduce((a, b) => a + b, 0), disc = +s.discount || 0, net = sub - disc, contPct = +s.contingency || 0, cont = contPct ? roundTo(net * contPct / 100) : 0, ex = net + cont, gst = ex * (+S.settings.gst || 0) / 100;
   let intCost = 0, extCost = 0, intClient = 0, extClient = 0;
   s.phases.forEach(p => p.items.forEach(i => i.lines.forEach(l => { if (l.type === 'ext') { extCost += lineCost(l); extClient += lineClient(l); } else { intCost += lineCost(l); intClient += lineClient(l); } })));
   const cost = intCost + extCost;
-  return { sub, disc, ex, gst, inc: ex + gst, hours: s.phases.reduce((a, p) => a + phaseHours(p), 0), work: intClient + extClient, phasesClient, intCost, extCost, intClient, extClient, cost, margin: ex - cost, marginPct: ex ? (ex - cost) / ex : 0 };
+  return { sub, disc, net, cont, contPct, ex, gst, inc: ex + gst, hours: s.phases.reduce((a, p) => a + phaseHours(p), 0), work: intClient + extClient, phasesClient, intCost, extCost, intClient, extClient, cost, margin: net - cost, marginPct: net ? (net - cost) / net : 0 };
 }
 const trackHours = (d, track, qty) => { const t = d?.tracks?.[track]; return t ? (+t.base || 0) + (+t.per || 0) * Math.max(0, +qty || 0) : 0; };
 const libHours = (d, qty) => Object.fromEntries(TRACKS.map(([k]) => [k, Math.round(trackHours(d, k, qty) * 2) / 2]));
@@ -1223,11 +1258,13 @@ async function callAITool(system, user, tool, maxTokens = 12000, model) {
 const S_STR = { type: 'string' }, S_NUM = { type: ['number', 'null'] }, S_LINES = { type: 'array', items: { type: 'integer' }, description: 'brief line numbers (L#) this came from' };
 const CATS = ['strategy', 'research', 'campaign idea', 'brand identity', 'design', 'copywriting', 'social', 'digital ads', 'web', 'email', 'video', 'motion', 'photography', 'tv', 'radio', 'out of home', 'print', 'packaging', 'presentation', 'event', 'other'];
 const TOOL_EXTRACT = { name: 'record_brief', description: 'Record exactly what the client brief asks for.', input_schema: { type: 'object', required: ['summary', 'deliverables'], properties: {
+  /* entered_index links an extracted item to the producer's own list */
   project_title: S_STR, client: S_STR, summary: { type: 'string', description: 'One sentence: what the client needs and why.' },
   objectives: { type: 'array', items: S_STR },
   timing: { type: 'object', properties: { weeks: { ...S_NUM, description: 'Project length in weeks if stated or derivable from dates; null if not stated' }, text: S_STR, lines: S_LINES } },
   budget: { type: 'object', properties: { amount: { ...S_NUM, description: 'AUD ex GST' }, includes_media: { type: ['boolean', 'null'] }, text: S_STR, lines: S_LINES } },
   deliverables: { type: 'array', description: 'One entry per distinct thing the agency must produce. Split different formats/sizes/channels into separate entries. Never merge, never invent.', items: { type: 'object', required: ['name', 'quantity', 'quote', 'lines'], properties: {
+    entered_index: { type: ['integer', 'null'], description: "If this is the same thing as an item on the producer's list, that item's number (E#, just the integer). null if it is not on their list." },
     name: { type: 'string', description: "Short name using the brief's own words, e.g. '48-sheet billboard'" },
     category: { type: 'string', enum: CATS },
     quantity: { type: 'number', description: 'Exact count from the brief (pages for documents, sizes for banners, posts for social, versions for video). 1 if one.' },
@@ -1254,71 +1291,109 @@ const TOOL_CHECK = { name: 'check_reading', description: 'Report anything the ex
   missing: { type: 'array', items: { type: 'object', properties: { name: S_STR, quantity: { type: 'number' }, spec: S_STR, quote: S_STR, lines: S_LINES } } },
   corrections: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, problem: S_STR, quantity: S_NUM, remove: { type: 'boolean', description: 'true if this is not actually something the agency must deliver' } } } } } } };
 
+/* the text the AI reads: brief first, then the initial call notes */
+function contextText(d) { return [d.brief?.trim(), d.notes?.trim() ? 'INITIAL CALL NOTES\n' + d.notes.trim() : ''].filter(Boolean).join('\n\n'); }
+const entered = d => (d.dels || []).filter(x => String(x.name || '').trim());
+function enteredRow(e) {
+  const L = lib(e.libId) || (!e.libId && S.library.find(x => normTxt(x.name) === normTxt(e.name))), qty = Math.max(1, Math.round(+e.qty || 1));
+  return { id: uid(), on: true, entered: true, name: e.name.trim(), libId: L ? L.id : null, presetLib: !!L, qty, spec: e.spec || '', source: '', lines: [], verified: true, auto: !!L, hours: L ? libHours(L, qty) : { design: 4, copy: 0, production: 0 } };
+}
+/* no AI (or nothing to read): your list, plus anything the keyword scan spots as a suggestion */
+function manualReview(d, reader) {
+  const ent = entered(d), txt = contextText(d);
+  const base = ent.length ? null : localReview({ ...d, brief: txt });
+  const rows = base ? base.rows : ent.map(enteredRow);
+  if (!base && txt) { const got = new Set(rows.map(r => r.libId).filter(Boolean)); detect(txt).filter(m => !got.has(m.id)).forEach(m => rows.push(rowFromLib(lib(m.id), m.qty, { on: false, missed: true, source: sentenceAt(txt, m.at) }))); }
+  const ext = base ? base.ext : detectExt(txt).map(m => extRow(extLib(m.id), { source: sentenceAt(txt, m.at) }));
+  const sg = signals(txt), type = d.type || base?.type || guessType(txt), budget = +d.budget || sg.budget;
+  const size = d.size && d.size !== 'auto' ? d.size : guessSize(budget, rows.filter(r => r.on).length);
+  return { type, size, weeks: +d.weeks || sg.weeks || tpl(type).weeks[size], weeksSource: +d.weeks ? 'Set by you' : sg.weeks ? 'From brief' : 'Template default', budget, rows, ext, team: suggestTeam(type, size, rows), teamReason: '', assumptions: [], ai: false, summary: '', reader };
+}
 async function aiReadBriefV2(d, progress = () => {}) {
-  const lines = cleanBrief(d.brief), nb = numbered(lines);
-  const sys = `You are a senior producer at ${S.settings.agency}, an Australian creative agency. You read client briefs with forensic care, line by line. You never miss a requested deliverable, never invent one, and never count something the client supplies or excludes. Quantities must match the brief exactly.`;
+  const lines = cleanBrief(contextText(d)), nb = numbered(lines), ent = entered(d);
+  const sys = `You are a senior producer at ${S.settings.agency}, an Australian creative agency. You read client briefs and call notes with forensic care, line by line. You never miss a requested deliverable, never invent one, and never count something the client supplies or excludes. Quantities must match the source exactly.`;
   const readModel = S.settings.readModel || S.settings.model;
+  const entTxt = ent.length ? `\n\nTHE PRODUCER'S DELIVERABLE LIST — agreed with the client, this is the scope:\n${ent.map((x, i) => `E${i} | ${x.name} | qty ${x.qty || 1} | ${x.spec || ''}`).join('\n')}\n
+For each deliverable in the text that is the same thing as a producer item, set entered_index to that item's number and capture every detail the text gives (sizes, formats, page counts, durations, channels) in spec. Anything the text asks for that is NOT on the producer's list: record it with entered_index null — it becomes a suggestion, so only include genuine deliverables.` : '';
 
-  progress('Reading the brief line by line…');
-  const ex = await callAITool(sys, `PROJECT: ${d.name || '(untitled)'}\nCLIENT: ${d.client || '(unknown)'}\n\nThe brief, with line numbers:\n<brief>\n${nb}\n</brief>\n
+  progress('Reading the brief and call notes line by line…');
+  const ex = await callAITool(sys, `PROJECT: ${d.name || '(untitled)'}\nCLIENT: ${d.client || '(unknown)'}\n\nThe brief${d.notes ? ' and initial call notes' : ''}, with line numbers:\n<brief>\n${nb}\n</brief>${entTxt}\n
 Read every line, including tables, bullet lists, appendices and footnotes. Then record:
 - every deliverable the agency must produce — one entry per distinct format/size/channel (e.g. "3 x OOH: 48-sheet, bus shelter, digital screen" = one entry, quantity 3, spec listing the formats; but "Instagram posts" and "TikTok videos" = two entries)
 - exact quantities as written; if a list of sizes or items is given, count them
 - anything the client or another party supplies, and anything excluded — these are NOT deliverables
 - third-party costs the agency would manage
 - timing (weeks — convert dates or months if given) and budget
-Cite brief line numbers for everything.`, TOOL_EXTRACT, 12000, readModel);
-  const dels = (ex.deliverables || []).filter(x => x && x.name);
+Where the call notes and the brief disagree, the call notes are more recent. Cite line numbers for everything.`, TOOL_EXTRACT, 12000, readModel);
+  const exd = (ex.deliverables || []).filter(x => x && x.name);
+
+  /* your items first (always included), then suggestions from the text */
+  const rows = ent.map((e, i) => {
+    const r = enteredRow(e), m = exd.filter(x => x.entered_index === i);
+    if (m.length) { const x = m[0]; r.spec = r.spec || [...new Set(m.map(y => y.spec).filter(Boolean))].join(' · '); r.source = x.quote || ''; r.lines = [...new Set(m.flatMap(y => y.lines || []))]; r.verified = citeOK(lines, x.lines, x.quote); r.found = x; }
+    else r.flag = 'Not mentioned in the brief or call notes — check it’s still needed';
+    if (m.length === 1 && !m[0].quantity_assumed && +m[0].quantity > 0 && +m[0].quantity !== r.qty && (!r.presetLib || !m[0].quantity_unit || new RegExp(lib(r.libId).unit.replace(/s$/, ''), 'i').test(m[0].quantity_unit))) r.briefQty = Math.round(+m[0].quantity);
+    return r;
+  });
+  exd.filter(x => !(Number.isInteger(x.entered_index) && x.entered_index >= 0 && x.entered_index < ent.length)).forEach(x => {
+    rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, name: x.name, libId: null, qty: Math.max(1, Math.round(+x.quantity || 1)), spec: [x.spec, x.quantity_unit ? `${x.quantity} ${x.quantity_unit}` : ''].filter(Boolean).join(' · '), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: false, hours: { design: 4, copy: 0, production: 0 }, assumed: !!x.quantity_assumed, xq: x });
+  });
 
   progress('Matching to your deliverables library…');
+  const toMap = rows.map((r, i) => [r, i]).filter(([r]) => !r.presetLib);
   const libTxt = S.library.map(x => `${x.id} | ${x.name} | unit: ${x.unit} | ${Object.entries(x.tracks).map(([k, v]) => `${k} ${v.base ? v.base + '+' : ''}${v.per}/${x.unit}`).join(', ')}`).join('\n');
   const extTxt = S.externals.map(x => `${x.id} | ${x.name} | ${x.group}`).join('\n');
-  const mp = await callAITool(sys, `EXTRACTED DELIVERABLES (index | name | quantity unit | spec):\n${dels.map((x, i) => `${i} | ${x.name} | ${x.quantity} ${x.quantity_unit || ''} | ${x.spec || ''}`).join('\n')}\n
+  const mp = await callAITool(sys, `DELIVERABLES (index | name | quantity | spec):\n${toMap.map(([r, i]) => `${i} | ${r.name} | ${r.found?.quantity ?? r.qty} ${r.found?.quantity_unit || r.xq?.quantity_unit || ''} | ${r.spec || ''}`).join('\n') || '(none to map)'}\n
+ALREADY PRICED BY THE PRODUCER: ${rows.filter(r => r.presetLib).map(r => `${r.name} ×${r.qty}`).join('; ') || '(none)'}\n
 THIRD-PARTY COSTS (index | name):\n${(ex.third_party_costs || []).map((x, i) => `${i} | ${x.name}`).join('\n') || '(none)'}\n
 DELIVERABLE LIBRARY (id | name | unit | hours formula):\n${libTxt}\n\nEXTERNAL COST LIBRARY (id | name | group):\n${extTxt}\n
-PROJECT TYPES: ${S.templates.map(t => `${t.id} = ${t.name}`).join(', ')}\nSIZES: small, mid, big (by scale, number of deliverables, budget ${ex.budget?.amount ? '$' + ex.budget.amount : 'unknown'})\nJOB TITLES: ${titles().join(', ')}\n
-For EVERY extracted deliverable, return an item with its index. Map to the closest library_id and convert the quantity into that item's unit (e.g. "A4 brochure, 8 pages" → brochure, unit_qty 8; "banners in 6 sizes" → display, unit_qty 6). If nothing in the library fits, library_id null and estimate design_hours, copy_hours and production_hours for the whole quantity. Map each third-party cost to an external_id and group.`, TOOL_MAP, 6000);
+PROJECT TYPES: ${S.templates.map(t => `${t.id} = ${t.name}`).join(', ')}\nSIZES: small, mid, big (by scale, number of deliverables, budget ${d.budget || ex.budget?.amount ? '$' + (d.budget || ex.budget.amount) : 'unknown'})\nJOB TITLES: ${titles().join(', ')}\n
+For EVERY deliverable index above, return an item. Map to the closest library_id and convert the quantity into that item's unit (e.g. "A4 brochure, 8 pages" → brochure, unit_qty 8; "banners in 6 sizes" → display, unit_qty 6). If nothing in the library fits, library_id null and estimate design_hours, copy_hours and production_hours for the whole quantity. Map each third-party cost to an external_id and group.`, TOOL_MAP, 6000);
+  const byIdx = {}; (mp.items || []).forEach(m => { byIdx[m.index] = m; });
+  toMap.forEach(([r, i]) => {
+    const m = byIdx[i] || {}, L = lib(m.library_id);
+    if (L) { r.libId = L.id; r.auto = true; if (+m.unit_qty > 0 && (!r.entered || r.qty === 1)) r.qty = Math.max(1, Math.round(+m.unit_qty)); r.hours = libHours(L, r.qty); }
+    else if (TRACKS.some(([k]) => +m[k + '_hours'] > 0)) { r.hours = { design: +m.design_hours || 0, copy: +m.copy_hours || 0, production: +m.production_hours || 0 }; r.auto = false; }
+  });
 
   progress('Double-checking against the brief…');
   let ck = { missing: [], corrections: [] };
   try {
-    ck = await callAITool(sys, `<brief>\n${nb}\n</brief>\n\nA colleague extracted these deliverables (index | name | quantity | spec):\n${dels.map((x, i) => `${i} | ${x.name} | ${x.quantity} | ${x.spec || ''}`).join('\n') || '(none)'}\n\nThey also noted as supplied by the client / out of scope: ${[...(ex.supplied_by_client || []), ...(ex.out_of_scope || [])].map(x => x.item).join('; ') || '(nothing)'}\n
-Re-read the brief carefully. Report any deliverable that is missing, any wrong quantity, and anything listed that should not be (client-supplied, excluded, or just background). If the list is correct, return empty arrays.`, TOOL_CHECK, 4000, readModel);
+    ck = await callAITool(sys, `<brief>\n${nb}\n</brief>\n\nThe scope so far (index | name | quantity | spec | status):\n${rows.map((r, i) => `${i} | ${r.name} | ${r.qty} | ${r.spec || ''} | ${r.entered ? 'producer list' : 'suggested'}`).join('\n') || '(none)'}\n\nNoted as supplied by the client / out of scope: ${[...(ex.supplied_by_client || []), ...(ex.out_of_scope || [])].map(x => x.item).join('; ') || '(nothing)'}\n
+Re-read the text carefully. Report any deliverable that is missing from the scope, any quantity that conflicts with the text, and anything listed that should not be (client-supplied, excluded, or just background). If it is all correct, return empty arrays.`, TOOL_CHECK, 4000, readModel);
   } catch (e) { /* the check is a bonus — never block on it */ }
-
-  /* ---- assemble the review ---- */
-  const byIdx = {}; (mp.items || []).forEach(m => { byIdx[m.index] = m; });
-  const corr = {}; (ck.corrections || []).forEach(c => { corr[c.index] = c; });
-  const rows = dels.map((x, i) => {
-    const m = byIdx[i] || {}, L = lib(m.library_id), c = corr[i];
-    const qty = Math.max(1, Math.round(+(c && isNum(c.quantity) ? c.quantity : 0) || +m.unit_qty || +x.quantity || 1));
-    const hours = L ? libHours(L, qty) : { design: +m.design_hours || 0, copy: +m.copy_hours || 0, production: +m.production_hours || 0 };
-    if (!L && !TRACKS.some(([k]) => hours[k] > 0)) hours.design = 4;
-    return { id: uid(), on: !(c && c.remove), name: x.name, libId: L ? L.id : null, qty, spec: [x.spec, x.quantity_unit && !L ? `${x.quantity} ${x.quantity_unit}` : ''].filter(Boolean).join(' · '), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: !!L, hours, assumed: !!x.quantity_assumed, flag: c ? (c.remove ? `Double-check: ${c.problem || 'may not be a deliverable'}` : `Double-check: ${c.problem || 'quantity adjusted'}`) : '' };
+  (ck.corrections || []).forEach(c => {
+    const r = rows[c.index]; if (!r) return;
+    if (r.entered) { r.flag = `Double-check: ${c.problem || 'see the brief'}`; return; }
+    if (c.remove) { r.on = false; r.flag = `Probably not needed: ${c.problem || ''}`; } else { if (isNum(c.quantity) && c.quantity > 0) { r.qty = Math.round(c.quantity); if (r.auto && r.libId) r.hours = libHours(lib(r.libId), r.qty); } r.flag = `Double-check: ${c.problem || 'quantity adjusted'}`; }
   });
   (ck.missing || []).forEach(x => {
     if (!x?.name || rows.some(r => normTxt(r.name) === normTxt(x.name))) return;
     const top = detect(x.name + ' ' + (x.spec || ''))[0], L = top && lib(top.id), qty = Math.max(1, Math.round(+x.quantity || 1));
-    rows.push({ id: uid(), on: true, name: x.name, libId: L ? L.id : null, qty, spec: x.spec || '', source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: !!L, hours: L ? libHours(L, qty) : { design: 4, copy: 0, production: 0 }, flag: 'Added by the double-check' });
+    rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, name: x.name, libId: L ? L.id : null, qty, spec: x.spec || '', source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: !!L, hours: L ? libHours(L, qty) : { design: 4, copy: 0, production: 0 }, flag: 'Found by the double-check' });
   });
+  rows.forEach(r => { delete r.found; delete r.xq; });
+
   const costMap = {}; (mp.costs || []).forEach(c => { costMap[c.index] = c; });
   const ext = (ex.third_party_costs || []).filter(x => x?.name).map((x, i) => {
     const m = costMap[i] || {}, L = extLib(m.external_id);
     return extRow(L || { name: x.name, group: m.group || (/media|spend|buy/i.test(x.name) ? 'media' : 'production'), cost: 0, markup: S.settings.markup }, { name: x.name, group: m.group || L?.group || 'production', cost: isNum(x.amount) ? +x.amount : (L?.cost || 0), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote) });
   });
-  const sg = signals(d.brief), type = S.templates.find(t => t.id === mp.project_type) ? mp.project_type : guessType(d.brief);
-  const size = ['small', 'mid', 'big'].includes(mp.size) ? mp.size : guessSize(ex.budget?.amount || sg.budget, rows.length);
+  const txt = contextText(d), sg = signals(txt);
+  const type = d.type || (S.templates.find(t => t.id === mp.project_type) ? mp.project_type : guessType(txt));
+  const budget = +d.budget || ex.budget?.amount || sg.budget;
+  const size = d.size && d.size !== 'auto' ? d.size : ['small', 'mid', 'big'].includes(mp.size) ? mp.size : guessSize(budget, rows.filter(r => r.on).length);
   let team = (mp.team || []).map(t => personFor(t)?.id).filter(Boolean); const am = personFor(S.settings.amTitle)?.id; if (am) team.unshift(am);
-  team = [...new Set(team.length > 1 ? team : suggestTeam(type, size, rows))];
-  const weeks = +ex.timing?.weeks || sg.weeks || tpl(type).weeks[size];
+  team = [...new Set([...(team.length > 1 ? team : []), ...suggestTeam(type, size, rows)])];
+  const weeks = +d.weeks || +ex.timing?.weeks || sg.weeks || tpl(type).weeks[size];
   const notes = [
     ...(ex.supplied_by_client || []).map(x => `Client supplies: ${x.item}`),
     ...(ex.out_of_scope || []).map(x => `Out of scope: ${x.item}`),
     ...(ex.budget?.includes_media === true ? ['Budget appears to include media spend'] : []),
-    ...rows.filter(r => r.assumed).map(r => `Quantity assumed for “${r.name}” (${r.qty}) — not stated in the brief`),
+    ...rows.filter(r => r.assumed && r.on).map(r => `Quantity assumed for “${r.name}” (${r.qty}) — not stated in the brief`),
     ...(ex.open_questions || []),
   ];
-  return { type, size, weeks, weeksSource: ex.timing?.weeks ? `From brief: “${ex.timing.text || ''}”` : sg.weeks ? 'From brief' : 'Not stated — template default', budget: ex.budget?.amount || sg.budget, rows, ext, team, teamReason: mp.team_reason || '', assumptions: notes, ai: true, summary: ex.summary || '', title: ex.project_title || '', lines,
+  return { type, size, weeks, weeksSource: +d.weeks ? 'Set by you' : ex.timing?.weeks ? `From brief: “${ex.timing.text || ''}”` : sg.weeks ? 'From brief' : 'Not stated — template default', budget, rows, ext, team, teamReason: mp.team_reason || '', assumptions: notes, ai: true, summary: ex.summary || '', title: ex.project_title || '', lines, fromList: !!ent.length,
     excluded: [...(ex.supplied_by_client || []).map(x => ({ ...x, why: 'Client supplies' })), ...(ex.out_of_scope || []).map(x => ({ ...x, why: 'Out of scope' }))],
     reader: { mode: 'ai', model: readModel, passes: 3, checked: (ck.missing || []).length + (ck.corrections || []).length } };
 }
@@ -1346,9 +1421,13 @@ function addAM(s) {
   const raw = hrsBy.map(h => h > 0 ? W * h / tot : 0), wk = raw.map(Math.floor);
   let left = W - wk.reduce((a, b) => a + b, 0);
   raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && hrsBy[i] > 0) { wk[i]++; left--; } });
+  const byFee = st.amBasis === 'fee';
+  const feeBy = s.phases.map(p => p.items.filter(i => i.kind !== 'am' && i.kind !== 'wip').reduce((a, i) => a + i.lines.filter(l => l.type !== 'ext').reduce((b, l) => b + lineClient(l), 0), 0));
   s.phases.forEach((p, i) => {
-    p.items.push({ id: uid(), libId: null, kind: 'am', name: 'Account management', qty: 1, lines: [intLine(st.amTitle, Math.max(+st.amMin || 0.5, hrsBy[i] * pct), team)] });
-    if (keepWho[i]?.am && person(keepWho[i].am).id) p.items[p.items.length - 1].lines[0].personId = keepWho[i].am;
+    const ln = intLine(st.amTitle, 1, team);
+    if (keepWho[i]?.am && person(keepWho[i].am).id) ln.personId = keepWho[i].am;
+    if (byFee) { const r = lineRate(ln); if (feeBy[i] > 0 && r > 0) { ln.hours = Math.max(0.5, r05(feeBy[i] * pct / r)); p.items.push({ id: uid(), libId: null, kind: 'am', name: 'Account management', qty: 1, lines: [ln] }); } }
+    else { ln.hours = r05(Math.max(+st.amMin || 0.5, hrsBy[i] * pct)); p.items.push({ id: uid(), libId: null, kind: 'am', name: 'Account management', qty: 1, lines: [ln] }); }
     if (wk[i] > 0 && +st.wipHours > 0) p.items.push({ id: uid(), libId: null, kind: 'wip', name: `Weekly WIP meetings (${wk[i]} week${wk[i] > 1 ? 's' : ''})`, qty: wk[i], lines: [intLine(st.amTitle, wk[i] * st.wipHours, team)] });
   });
   s.phases.forEach((p, i) => { const w = p.items.find(x => x.kind === 'wip'); if (w && keepWho[i]?.wip) w.lines[0].personId = keepWho[i].wip; });
@@ -1356,23 +1435,27 @@ function addAM(s) {
 function buildScope(d) {
   const rv = d.review, t = tpl(rv.type), size = rv.size, team = rv.team;
   const factor = S.settings.calibrate && d.applyCal !== false ? (rv.calib?.factor || 1) : 1;
-  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: rv.assumptions };
-  let i = 0;
+  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: rv.assumptions };
+  let i = 0; const off = new Set(d.phOff || []);
   for (const ph of t.phases) {
+    if (off.has(ph.name)) continue;
     const p = newPhase(ph.name, i);
     ph.items.forEach(it => { const lines = it.lines.filter(l => (l.hours[size] || 0) > 0).map(l => intLine(l.title, l.hours[size] * factor, team)); if (lines.length) p.items.push({ id: uid(), libId: null, kind: 'core', name: it.name, qty: 1, lines }); });
     (ph.ext || []).forEach(x => { const c = x.cost[size] || 0; if (c > 0) p.items.push({ id: uid(), libId: null, kind: 'ext', name: x.name, qty: 1, lines: [extLine({ ...x, cost: c })] }); });
     if (p.items.length) { s.phases.push(p); i++; }
   }
   const des = newPhase(t.designPhase, i++), prod = newPhase(t.productionPhase, i++), media = newPhase(t.mediaPhase, i++, { media: true });
-  rv.rows.filter(r => r.on).forEach(r => deliverableItems(r, team, factor).forEach(it => (it.kind === 'production' ? prod : des).items.push(it)));
+  const desOn = !off.has(t.designPhase), prodOn = !off.has(t.productionPhase);
+  rv.rows.filter(r => r.on).forEach(r => deliverableItems(r, team, factor).forEach(it => ((it.kind === 'production' ? prodOn || !desOn : !desOn && prodOn) ? prod : des).items.push(it)));
   rv.ext.filter(x => x.on).forEach(x => {
     const it = { id: uid(), libId: null, extId: x.extId, kind: 'ext', name: x.name, qty: 1, lines: [extLine(x)] };
-    if (x.group === 'media') media.items.push(it);
+    if (x.group === 'media' && !off.has(t.mediaPhase)) media.items.push(it);
     else if (x.group === 'research') (s.phases.find(p => /research|getting to know/i.test(p.name)) || prod).items.push(it);
     else prod.items.push(it);
   });
-  [des, prod, media].forEach(p => { if (p.items.length) s.phases.push(p); });
+  [des, prod].forEach(p => { if (p.items.length) s.phases.push(p); });
+  (d.phCustom || []).filter(Boolean).forEach(n => s.phases.push(newPhase(n, i++)));
+  if (media.items.length) s.phases.push(media);
   addAM(s);
   s.phases.forEach(p => p.desc = genPhaseDesc(s, p));
   s.overview = genOverview(s);
@@ -1620,28 +1703,73 @@ function vHome() {
 }
 
 /* ---------------- new estimate: brief → review → build ---------------- */
+/* step 1: you set the phases and deliverables; the brief + call notes add context */
+function phaseList(d, type) {
+  const t = tpl(type || d.type), off = new Set(d.phOff || []);
+  const std = [...t.phases.map(p => p.name), t.designPhase, t.productionPhase, t.mediaPhase].filter((n, i, a) => n && a.indexOf(n) === i);
+  return [...std.map(n => ({ name: n, on: !off.has(n) })), ...(d.phCustom || []).map(n => ({ name: n, on: true, custom: true }))];
+}
+function draftDefaults(d) {
+  return Object.assign(d, { notes: d.notes || '', dels: d.dels || [], phOff: d.phOff || [], phCustom: d.phCustom || [], type: d.type || S.templates[0].id, size: d.size || 'auto', weeks: d.weeks || '', budget: d.budget || '' });
+}
 function vNew() {
-  const d = window._draft || (window._draft = { name: '', client: '', brief: '' });
+  const d = draftDefaults(window._draft || (window._draft = { name: '', client: '', brief: '' }));
   if (d.review) return vReview(d);
+  const ph = phaseList(d), quick = S.library.filter(L => !d.dels.some(x => x.libId === L.id)).slice(0, 12);
+  const del = x => { const L = lib(x.libId); return `<div class="dl-row">
+      <input class="in dl-name" list="libList" data-del="${x.id}" data-k="name" value="${esc(x.name)}" placeholder="Deliverable, e.g. A4 brochure">
+      <div class="stepper-n"><button class="mini" data-act="dqty" data-id="${x.id}" data-d="-1">−</button><input class="num dl-q" data-del="${x.id}" data-k="qty" value="${x.qty}"><button class="mini" data-act="dqty" data-id="${x.id}" data-d="1">+</button></div>
+      <span class="dl-u faint">${L ? esc(unitLabel(L.unit, x.qty)) : 'each'}</span>
+      <input class="in dl-spec" data-del="${x.id}" data-k="spec" value="${esc(x.spec || '')}" placeholder="Spec / notes (sizes, formats…)">
+      <span class="dl-m" title="${L ? 'Priced from the library: ' + esc(L.name) : 'Not in the library — matched when you continue'}">${L ? '<i class="fa-solid fa-link"></i>' : ''}</span>
+      <button class="ib del" data-act="ddel" data-id="${x.id}" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>`; };
   return [`<h1 style="font-size:19px">New estimate</h1><span class="grow"></span>${stepper('brief')}<span class="grow"></span><span style="width:120px"></span>`,
   `<div class="nb-wrap"><div class="nb">
-      <h2>Start with the brief</h2><p class="muted">Paste it or drop a file. We'll pull out every deliverable, the timing and the budget — you confirm before anything is priced.</p>
-      <div class="row" style="gap:12px;margin-top:18px;flex-wrap:wrap">
-        <label class="field grow"><span>Project name</span><input class="in" data-draft="name" value="${esc(d.name)}" placeholder="e.g. Summer range launch"></label>
-        <label class="field grow"><span>Client</span><input class="in" list="clientList" data-draft="client" value="${esc(d.client)}" placeholder="Choose or type a new client"><datalist id="clientList">${S.clients.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist><span class="hint" id="clientHint" style="text-transform:none;letter-spacing:0;font-weight:400">${clientHint(d.client)}</span></label>
-      </div>
-      <div class="drop-brief" id="briefDrop"><textarea class="in" data-draft="brief" placeholder="Paste the client brief here…">${esc(d.brief)}</textarea>
-        <div class="db-bar"><label class="upl"><input type="file" accept=".pdf,.docx,.txt,.md" data-briefup><i class="fa-solid fa-paperclip"></i>Attach PDF or Word</label><span class="hint">or drop a file onto the brief</span><span class="grow"></span><label class="tog"><input type="checkbox" data-aitog ${S.settings.ai ? 'checked' : ''}><span class="sw"></span>AI reading</label></div></div>
-      <div class="row" style="margin-top:18px"><span class="grow"></span><button class="btn pri big" data-act="readbrief">Read the brief<i class="fa-solid fa-arrow-right"></i></button></div>
+      <h2>Set up the scope</h2><p class="muted">Add the phases and deliverables you've agreed. Call notes and the brief add context — the AI checks them against your list and suggests anything missing.</p>
+
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">1</span><h3>Project</h3></div>
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <label class="field grow"><span>Project name</span><input class="in" data-draft="name" value="${esc(d.name)}" placeholder="e.g. Summer range launch"></label>
+          <label class="field grow"><span>Client</span><input class="in" list="clientList" data-draft="client" value="${esc(d.client)}" placeholder="Choose or type a new client"><datalist id="clientList">${S.clients.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist><span class="hint" id="clientHint" style="text-transform:none;letter-spacing:0;font-weight:400">${clientHint(d.client)}</span></label>
+        </div>
+        <div class="row" style="gap:18px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">
+          <div><div class="lbl">Type</div>${seg('dtype', d.type, S.templates.map(x => [x.id, x.name]))}</div>
+          <div><div class="lbl">Size</div>${seg('dsize', d.size, [['auto', 'Auto'], ...SIZES])}</div>
+          <label class="field" style="width:110px"><span>Weeks</span><input class="in num" type="number" min="1" data-draft="weeks" value="${esc(d.weeks)}" placeholder="Auto"></label>
+          <label class="field" style="width:150px"><span>Budget ex GST</span><input class="in num" type="number" step="1000" data-draft="budget" value="${esc(d.budget)}" placeholder="Optional"></label>
+        </div>
+      </section>
+
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">2</span><h3>Phases</h3><span class="hint">Tap to include or leave out</span></div>
+        <div class="ph-chips">${ph.map(x => `<button class="phc ${x.on ? 'on' : ''}" data-act="${x.custom ? 'dphdel' : 'dph'}" data-n="${esc(x.name)}">${x.on ? '<i class="fa-solid fa-check"></i>' : ''}${esc(x.name)}${x.custom ? ' <i class="fa-solid fa-xmark" style="margin-left:4px"></i>' : ''}</button>`).join('')}
+          <span class="ph-add"><input class="in" id="phNew" placeholder="Add a phase"><button class="btn sm" data-act="dphadd"><i class="fa-solid fa-plus"></i></button></span></div>
+        <p class="hint" style="margin-top:8px">Design work goes into ${esc(tpl(d.type).designPhase)}, production into ${esc(tpl(d.type).productionPhase)}. Phases with nothing in them are left off.</p>
+      </section>
+
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">3</span><h3>Deliverables</h3><span class="hint">${d.dels.length ? d.dels.length + ' added' : 'What you’re making'}</span><span class="grow"></span><button class="btn sm" data-act="dadd"><i class="fa-solid fa-plus"></i>Add deliverable</button></div>
+        <div class="dl-list">${d.dels.map(del).join('') || '<p class="hint" style="padding:6px 2px">Add each deliverable with its quantity. Pick from the library to price it straight away, or type anything — it’s matched when you continue.</p>'}</div>
+        <datalist id="libList">${S.library.map(L => `<option value="${esc(L.name)}">`).join('')}</datalist>
+        ${quick.length ? `<div class="quick"><span class="lbl">Quick add</span>${quick.map(L => `<button class="sugg" data-act="dquick" data-id="${L.id}"><i class="fa-solid fa-plus"></i>${esc(L.name)}</button>`).join('')}</div>` : ''}
+      </section>
+
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">4</span><h3>Initial call notes</h3><span class="hint">Optional</span></div>
+        <textarea class="in" data-draft="notes" data-auto rows="4" placeholder="What came up on the call — priorities, timings, budget, things the client is supplying…">${esc(d.notes)}</textarea>
+      </section>
+
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">5</span><h3>Client brief</h3><span class="hint">Optional — adds context</span></div>
+        <div class="drop-brief" id="briefDrop"><textarea class="in" data-draft="brief" placeholder="Paste the client brief, or attach / drop the PDF…">${esc(d.brief)}</textarea>
+          <div class="db-bar"><label class="upl"><input type="file" accept=".pdf,.docx,.txt,.md" data-briefup><i class="fa-solid fa-paperclip"></i>Attach PDF or Word</label><span class="hint">or drop a file onto the brief</span><span class="grow"></span><label class="tog"><input type="checkbox" data-aitog ${S.settings.ai ? 'checked' : ''}><span class="sw"></span>AI reading</label></div></div>
+      </section>
+      <div class="row" style="margin-top:22px"><span class="grow"></span><button class="btn pri big" data-act="readbrief">Continue<i class="fa-solid fa-arrow-right"></i></button></div>
     </div>
-    <aside class="nb-side"><div class="lbl">Spotted so far</div><div id="livechips"><p class="hint">Deliverables, budget and timing appear here as you paste.</p></div></aside>
+    <aside class="nb-side"><div class="lbl">Spotted in the notes & brief</div><div id="livechips"><p class="hint">Deliverables, budget and timing appear here as you type.</p></div></aside>
   </div>`];
 }
 function liveChips() {
   const el = $('#livechips'); if (!el) return;
-  const b = window._draft?.brief; if (!b || b.length < 20) { el.innerHTML = '<p class="hint">Deliverables, budget and timing appear here as you paste.</p>'; return; }
-  const d = detect(b), x = detectExt(b), sg = signals(b);
-  el.innerHTML = `<div class="tags col">${d.map(m => `<span class="tag">${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span>`).join('')}${x.map(m => `<span class="tag"><i class="fa-solid fa-arrow-up-right-from-square"></i>${esc(extLib(m.id).name)}</span>`).join('')}${sg.budget ? `<span class="tag"><i class="fa-solid fa-dollar-sign"></i>${money(sg.budget)}</span>` : ''}${sg.weeks ? `<span class="tag"><i class="fa-regular fa-clock"></i>${sg.weeks} weeks</span>` : ''}${!d.length && !x.length ? '<span class="hint">Nothing yet</span>' : ''}</div>`;
+  const dr = window._draft, b = contextText(dr || {}); if (!b || b.length < 20) { el.innerHTML = '<p class="hint">Deliverables, budget and timing appear here as you type.</p>'; return; }
+  const have = new Set((dr.dels || []).map(x => x.libId)), d = detect(b), x = detectExt(b), sg = signals(b);
+  el.innerHTML = `<div class="tags col">${d.map(m => have.has(m.id) ? `<span class="tag"><i class="fa-solid fa-check"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span>` : `<button class="sugg" data-act="dquick" data-id="${m.id}" data-q="${m.qty}" title="Add to deliverables"><i class="fa-solid fa-plus"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</button>`).join('')}${x.map(m => `<span class="tag"><i class="fa-solid fa-arrow-up-right-from-square"></i>${esc(extLib(m.id).name)}</span>`).join('')}${sg.budget ? `<span class="tag"><i class="fa-solid fa-dollar-sign"></i>${money(sg.budget)}</span>` : ''}${sg.weeks ? `<span class="tag"><i class="fa-regular fa-clock"></i>${sg.weeks} weeks</span>` : ''}${!d.length && !x.length ? '<span class="hint">Nothing yet</span>' : ''}</div>${d.some(m => !have.has(m.id)) ? '<p class="hint" style="margin-top:8px">Tap to add to your list. The AI does a fuller read when you continue.</p>' : ''}`;
 }
 function highlightBrief(brief, rows) {
   const ranges = []; const low = brief.toLowerCase();
@@ -1669,8 +1797,9 @@ function phaseRange(s, p, fee, ignoreOverride) {
 }
 function totalsRange(s, t = totals(s)) {
   const ph = s.phases.map((p, i) => phaseRange(s, p, t.phasesClient[i])), g = 1 + (+S.settings.gst || 0) / 100;
-  const lo = ph.reduce((a, x) => a + x[0], 0) - t.disc, hi = ph.reduce((a, x) => a + x[1], 0) - t.disc;
-  return { ph, lo, hi, loInc: lo * g, hiInc: hi * g, gstLo: lo * (g - 1), gstHi: hi * (g - 1), subLo: lo + t.disc, subHi: hi + t.disc };
+  const c = (+s.contingency || 0) / 100, nLo = ph.reduce((a, x) => a + x[0], 0) - t.disc, nHi = ph.reduce((a, x) => a + x[1], 0) - t.disc;
+  const contLo = c ? roundTo(nLo * c) : 0, contHi = c ? roundTo(nHi * c) : 0, lo = nLo + contLo, hi = nHi + contHi;
+  return { ph, lo, hi, contLo, contHi, loInc: lo * g, hiInc: hi * g, gstLo: lo * (g - 1), gstHi: hi * (g - 1), subLo: lo + t.disc, subHi: hi + t.disc };
 }
 const mr = (a, b) => `${money(a)} – ${money(b)}`;
 const mr2 = (a, b) => `$${money2(a)} – $${money2(b)}`;
@@ -1682,10 +1811,10 @@ function stepper(active) {
 
 /* ---- step 2: confirm the scope ---- */
 const rvHours = r => TRACKS.reduce((a, [k]) => a + (+r.hours[k] || 0), 0);
-function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
+function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
 function rvFooterHTML(d) {
   const e = rvEstimate(d), b = d.review.budget;
-  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
+  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST${e.cont ? ` · incl. ${money(e.cont)} contingency` : ''}</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
 }
 function rvFooterUpdate() { const el = $('#rvFoot'); if (el && window._draft?.review) el.innerHTML = rvFooterHTML(window._draft); }
 function vReview(d) {
@@ -1699,8 +1828,8 @@ function vReview(d) {
       <div class="rv-row">
         <label class="ck"><input type="checkbox" data-rvrow="${r.id}" data-k="on" ${r.on ? 'checked' : ''}><span></span></label>
         <div class="rv-main"><input class="rv-name" data-rvrow="${r.id}" data-k="name" value="${esc(r.name)}">
-          <div class="rv-src ${r.source && !r.verified ? 'bad' : ''}">${r.spec ? `<span>${esc(r.spec)}</span>` : ''}${r.source ? `<span class="q" ${r.lines?.length ? `data-act="rvline" data-l="${r.lines[0]}"` : ''}>${r.verified ? '<i class="fa-solid fa-quote-left"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>Not found in brief: '}${esc(r.source)}${r.lines?.length ? ` <b class="lref">L${r.lines.join(', L')}</b>` : ''}</span>` : '<span>Added manually</span>'}</div>
-          ${r.flag ? `<div class="rv-flag"><i class="fa-solid fa-magnifying-glass"></i>${esc(r.flag)}</div>` : ''}${r.assumed ? '<div class="rv-flag"><i class="fa-regular fa-circle-question"></i>Quantity not stated in the brief — please confirm</div>' : ''}</div>
+          <div class="rv-src ${r.source && !r.verified ? 'bad' : ''}">${r.spec ? `<span>${esc(r.spec)}</span>` : ''}${r.source || !r.entered ? '' : '<span><i class="fa-solid fa-user-pen"></i> Your list</span>'}${r.source ? `<span class="q" ${r.lines?.length ? `data-act="rvline" data-l="${r.lines[0]}"` : ''}>${r.verified ? '<i class="fa-solid fa-quote-left"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>Not found in brief: '}${esc(r.source)}${r.lines?.length ? ` <b class="lref">L${r.lines.join(', L')}</b>` : ''}</span>` : r.entered ? '' : '<span>Added manually</span>'}</div>
+          ${r.briefQty && r.briefQty !== r.qty ? `<div class="rv-flag"><i class="fa-solid fa-scale-unbalanced"></i>You have ${r.qty}, the brief says ${r.briefQty} <button class="linkbtn" data-act="rvuseq" data-id="${r.id}">Use ${r.briefQty}</button></div>` : ''}          ${r.flag ? `<div class="rv-flag"><i class="fa-solid fa-magnifying-glass"></i>${esc(r.flag)}</div>` : ''}${r.assumed ? '<div class="rv-flag"><i class="fa-regular fa-circle-question"></i>Quantity not stated in the brief — please confirm</div>' : ''}</div>
         <div class="stepper-n"><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="-1">−</button><b class="num">${r.qty}</b><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="1">+</button><span class="faint">${esc(unitLabel(u, r.qty))}</span></div>
         <span class="hchip num" title="${TRACKS.map(([k, l]) => `${l} ${r.hours[k] || 0}h`).join(' · ')}">${hrs(rvHours(r))}</span>
         <button class="ib" data-act="rvopen" data-id="${r.id}" title="Adjust hours & match"><i class="fa-solid fa-sliders"></i></button>
@@ -1715,7 +1844,7 @@ function vReview(d) {
   };
   const top = `<button class="ib" data-act="rvback" title="Back to brief"><i class="fa-solid fa-arrow-left"></i></button><div class="ed-title"><h1 style="font-size:19px">${esc(d.name || rv.title || 'New estimate')}</h1><div class="ed-sub faint">${esc(d.client || 'No client')}</div></div><span class="grow"></span>${stepper('confirm')}<span class="grow"></span><button class="btn pri" data-act="build">Build estimate<i class="fa-solid fa-arrow-right"></i></button>`;
   const body = `<div class="rv-wrap"><div class="rv-col">
-    <div class="rv-hero"><h2>Here's what the brief asks for</h2><p>${esc(rv.summary || 'Check the deliverables, team and timing. You can change anything later.')}</p>
+    <div class="rv-hero"><h2>${rv.fromList || rv.reader?.mode === 'manual' ? 'Confirm the scope' : 'Here’s what the brief asks for'}</h2><p>${esc(rv.summary || 'Check the deliverables, team and timing. You can change anything later.')}</p>
       ${readerBanner(rv)}</div>
 
     <section class="rv-sec"><div class="rv-h"><h3>Project</h3></div>
@@ -1724,13 +1853,13 @@ function vReview(d) {
         <div><div class="lbl">Size</div>${seg('rvsize', rv.size, SIZES)}</div>
         <div><div class="lbl">Timeline</div><div class="stepper-n big"><button class="mini" data-act="rvweeks" data-d="-1">−</button><b class="num">${rv.weeks}</b><button class="mini" data-act="rvweeks" data-d="1">+</button><span class="faint">weeks</span></div></div>
       </div>
-      <p class="hint" style="margin-top:10px"><i class="fa-regular fa-clock"></i> ${esc(rv.weeksSource || '')} · Includes ${t.phases.map(p => esc(p.name)).join(', ')}, then your deliverables. Account management and a ${S.settings.wipHours}h weekly WIP are added to every phase.</p>
+      <p class="hint" style="margin-top:10px"><i class="fa-regular fa-clock"></i> ${esc(rv.weeksSource || '')} · Phases: ${phaseList(d, rv.type).filter(x => x.on).map(x => esc(x.name)).join(', ')}. Account management (${S.settings.amPct}% of fees)${+S.settings.wipHours ? ` and ${S.settings.wipHours}h weekly WIP` : ''} added to every phase${+S.settings.contingency ? `, plus a ${S.settings.contingency}% contingency on the total` : ''}.</p>
     </section>
 
     <section class="rv-sec"><div class="rv-h"><h3>Deliverables</h3><span class="hint">${on.filter(r => r.on).length} included${unverified ? ` · <span style="color:var(--danger)">${unverified} to check</span>` : ''}</span><span class="grow"></span><button class="btn sm" data-act="rvaddrow"><i class="fa-solid fa-plus"></i>Add deliverable</button></div>
       <div class="rv-list">${on.map(row).join('') || '<p class="hint" style="padding:14px">No deliverables found — add them here.</p>'}</div>
       ${(rv.excluded || []).length ? `<div class="rv-excl"><div class="lbl">Not included</div>${rv.excluded.map(x => `<span class="tag" title="${esc(x.quote || '')}"><i class="fa-solid fa-ban"></i>${esc(x.why)}: ${esc(x.item)}</span>`).join('')}</div>` : ''}
-      ${missed.length ? `<div class="rv-missed"><div class="lbl">Also mentioned in the brief</div>${missed.map(r => `<button class="sugg" data-act="rvinclude" data-id="${r.id}" title="${esc(r.source)}"><i class="fa-solid fa-plus"></i>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</button>`).join('')}</div>` : ''}
+      ${missed.length ? `<div class="rv-missed"><div class="lbl">${rv.fromList ? 'In the brief but not on your list — add?' : 'Also mentioned in the brief'}</div>${missed.map(r => `<button class="sugg" data-act="rvinclude" data-id="${r.id}" title="${esc(r.source)}"><i class="fa-solid fa-plus"></i>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</button>`).join('')}</div>` : ''}
     </section>
 
     <section class="rv-sec"><div class="rv-h"><h3>Supplier costs</h3><span class="hint">Production, research and media — cost plus markup</span><span class="grow"></span><button class="btn sm" data-act="rvaddext"><i class="fa-solid fa-plus"></i>Add cost</button></div>
@@ -1750,7 +1879,7 @@ function vReview(d) {
     ${rv.assumptions.length ? `<section class="rv-sec"><div class="rv-h"><h3>Worth confirming with the client</h3></div><ul class="assume">${rv.assumptions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : ''}
     <label class="tog" style="margin:4px 0 0"><input type="checkbox" data-applycal ${d.applyCal !== false ? 'checked' : ''}><span class="sw"></span>Calibrate hours with the pricing model (×${(rv.calib?.factor || 1).toFixed(2)})</label>
   </div>
-  <aside class="rv-brief card pad" id="rvBrief"><div class="lbl" style="margin-bottom:8px">The brief</div>${rv.lines ? briefLinesHTML(rv) : `<div class="brief-txt">${highlightBrief(d.brief, [...rv.rows.filter(r => r.verified && r.on), ...rv.ext.filter(x => x.on)])}</div>`}</aside>
+  <aside class="rv-brief card pad" id="rvBrief"><div class="lbl" style="margin-bottom:8px">Brief & call notes</div>${rv.lines ? briefLinesHTML(rv) : contextText(d) ? `<div class="brief-txt">${highlightBrief(contextText(d), [...rv.rows.filter(r => r.verified && r.on), ...rv.ext.filter(x => x.on)])}</div>` : '<p class="hint">No brief or call notes added.</p>'}</aside>
   </div>
   <div class="rv-foot"><div id="rvFoot">${rvFooterHTML(d)}</div><button class="btn pri big" data-act="build">Build estimate<i class="fa-solid fa-arrow-right"></i></button></div>`;
   return [top, body];
@@ -1758,7 +1887,8 @@ function vReview(d) {
 const rvOpen = new Set();
 function readerBanner(rv) {
   const r = rv.reader || {};
-  if (r.mode === 'ai') return `<div class="reader ok"><i class="fa-solid fa-wand-magic-sparkles"></i>Read by AI in 3 passes — extract, match, double-check${r.checked ? ` · the double-check flagged ${r.checked} item${r.checked > 1 ? 's' : ''}` : ''}<span class="grow"></span><button class="btn sm" data-act="readbrief">Read again</button></div>`;
+  if (r.mode === 'manual') return `<div class="reader ok"><i class="fa-solid fa-list-check"></i>Built from your deliverables list. Add a brief or call notes on the first step if you want them checked.</div>`;
+  if (r.mode === 'ai') return `<div class="reader ok"><i class="fa-solid fa-wand-magic-sparkles"></i>${rv.fromList ? 'Your list, checked against the brief and call notes by AI' : 'Read by AI in 3 passes — extract, match, double-check'}${r.checked ? ` · the double-check flagged ${r.checked} item${r.checked > 1 ? 's' : ''}` : ''}<span class="grow"></span><button class="btn sm" data-act="readbrief">Read again</button></div>`;
   if (r.aiOff) return `<div class="reader warn"><i class="fa-solid fa-magnifying-glass"></i>Read with the basic keyword scanner, so quantities and details may be missed. Turn on <b>AI reading</b> for a proper read.<span class="grow"></span><button class="btn sm" data-act="aion">Use AI</button></div>`;
   return `<div class="reader bad"><i class="fa-solid fa-triangle-exclamation"></i><span>AI couldn't read this brief${r.error ? ` — <b>${esc(r.error)}</b>` : ''}. Showing the basic keyword scan instead, which is far less accurate.</span><span class="grow"></span><button class="btn sm" data-act="readbrief">Try AI again</button></div>`;
 }
@@ -1840,8 +1970,8 @@ function sowHTML(s, split) {
   <div class="sow-head"><span>${esc(s.name)}</span><span>Fee</span></div>
   ${s.overview ? `<p class="sow-ov">${esc(s.overview)}</p>` : ''}
   ${phases}`;
-  const note = `<div class="sow-note">${rg ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${esc(st.sowNote)}${s.notes ? '<br>' + esc(s.notes).replace(/\n/g, '<br>') : ''}</div>`;
-  const tot = `${rg ? `<div class="sow-tot rng">${t.disc ? `<div><span>Subtotal</span><span>${mr2(rg.subLo, rg.subHi)}</span></div><div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}<div><span>Total</span><span>${mr2(rg.lo, rg.hi)}</span></div><div><span>(GST)</span><span>${mr2(rg.gstLo, rg.gstHi)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>${mr2(rg.loInc, rg.hiInc)}</span></div></div>` : `<div class="sow-tot">${t.disc ? `<div><span>Subtotal</span><span>$${money2(t.sub)}</span></div><div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}<div><span>Total</span><span>$${money2(t.ex)}</span></div><div><span>(GST)</span><span>$${money2(t.gst)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>$${money2(t.inc)}</span></div></div>`}`;
+  const note = `<div class="sow-note">${rg ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${esc(st.sowNote)}${t.cont && st.contNote ? '<br>' + esc(st.contNote.replace(/\b10%/, t.contPct + '%')).replace(/\n/g, '<br>') : ''}${s.notes ? '<br>' + esc(s.notes).replace(/\n/g, '<br>') : ''}</div>`;
+  const tot = `${rg ? `<div class="sow-tot rng">${t.disc || t.cont ? `<div><span>Subtotal</span><span>${mr2(rg.subLo, rg.subHi)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>${mr2(rg.contLo, rg.contHi)}</span></div>` : ''}<div><span>Total</span><span>${mr2(rg.lo, rg.hi)}</span></div><div><span>(GST)</span><span>${mr2(rg.gstLo, rg.gstHi)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>${mr2(rg.loInc, rg.hiInc)}</span></div></div>` : `<div class="sow-tot">${t.disc || t.cont ? `<div><span>Subtotal</span><span>$${money2(t.sub)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>$${money2(t.cont)}</span></div>` : ''}<div><span>Total</span><span>$${money2(t.ex)}</span></div><div><span>(GST)</span><span>$${money2(t.gst)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>$${money2(t.inc)}</span></div></div>`}`;
   const sign = `<div class="sow-sign"><div>CLIENT SIGNATURE</div><div>DATE</div></div>
 <div class="sow-terms">${esc(st.terms).replace(/\n/g, '<br>')}</div>`;
   return split ? `<div class="sow-p1">${top}${tot}</div><div class="sow-p2">${note}${sign}</div>` : top + note + tot + sign;
@@ -1992,9 +2122,9 @@ function statsHTML(s, t) {
   const amH = s.phases.reduce((a, p) => a + p.items.filter(i => i.kind === 'am').reduce((b, i) => b + itemHours(i), 0), 0);
   const budget = sg.budget ? `<div class="stat-flag ${t.ex > sg.budget ? 'warn' : 'ok'}">${t.ex > sg.budget ? money(t.ex - sg.budget) + ' over' : money(sg.budget - t.ex) + ' under'} brief budget</div>` : '';
   return `<div class="stats4">
-    <div class="st hov"><div class="lbl">Total ex GST${rangeOn(s) ? ' · range' : ''}</div>${rangeOn(s) ? (() => { const rg = totalsRange(s, t); return `<div class="sv num sv-rng">${money(rg.lo)}<span> – </span>${money(rg.hi)}</div><div class="ssub num">midpoint ${money(t.ex)}</div>`; })() : `<div class="sv num">${money(t.ex)}</div>`}${budget}
+    <div class="st hov"><div class="lbl">Total ex GST${rangeOn(s) ? ' · range' : ''}</div>${rangeOn(s) ? (() => { const rg = totalsRange(s, t); return `<div class="sv num sv-rng">${money(rg.lo)}<span> – </span>${money(rg.hi)}</div><div class="ssub num">midpoint ${money(t.ex)}</div>`; })() : `<div class="sv num">${money(t.ex)}</div>`}${t.cont ? `<div class="ssub num">incl. ${money(t.cont)} contingency</div>` : ''}${budget}
       <div class="pop"><div class="pop-h">Where the money goes</div>${s.phases.map((p, i) => `<div class="kv"><span><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</span><b class="num">${money(t.phasesClient[i])}</b></div>`).join('')}
-        <div class="div"></div><div class="kv"><span>Born time</span><b class="num">${money(t.intClient)}</b></div><div class="kv"><span>Suppliers</span><b class="num">${money(t.extClient)}</b></div>${t.disc ? `<div class="kv"><span>Discount</span><b class="num">−${money(t.disc)}</b></div>` : ''}<div class="kv"><span>GST</span><b class="num">${money(t.gst)}</b></div><div class="kv"><span>Inc GST</span><b class="num">${money(t.inc)}</b></div>
+        <div class="div"></div><div class="kv"><span>Born time</span><b class="num">${money(t.intClient)}</b></div><div class="kv"><span>Suppliers</span><b class="num">${money(t.extClient)}</b></div>${t.disc ? `<div class="kv"><span>Discount</span><b class="num">−${money(t.disc)}</b></div>` : ''}${t.cont ? `<div class="kv"><span>Contingency ${t.contPct}%</span><b class="num">${money(t.cont)}</b></div>` : ''}<div class="kv"><span>GST</span><b class="num">${money(t.gst)}</b></div><div class="kv"><span>Inc GST</span><b class="num">${money(t.inc)}</b></div>
         <div class="div"></div><div class="row" style="gap:8px"><label class="field grow"><span>Contingency %</span><input class="in num" type="number" data-f="scope.contingency" value="${esc(s.contingency)}"></label><label class="field grow"><span>Discount $</span><input class="in num" type="number" step="50" data-f="scope.discount" value="${esc(s.discount)}"></label></div>
 ${sg.budget ? `<button class="btn sm" style="margin-top:10px" data-act="aiask" data-q="Fit this estimate to the brief budget of ${money(sg.budget)} ex GST. Keep account management and suppliers; trim Born time where it hurts least."><i class="fa-solid fa-wand-magic-sparkles"></i>Fit to budget with AI</button>` : ''}</div></div>
     <div class="st hov"><div class="lbl">Margin</div><div class="sv num ${mClass(t.marginPct)}">${Math.round(t.marginPct * 100)}%</div><div class="ssub num">${money(t.margin)}</div>
@@ -2254,7 +2384,7 @@ async function aiAdjust(s, instruction) {
   const user = `<brief>\n${String(s.brief || '').slice(0, 7000)}\n</brief>\n\n<estimate>\n${JSON.stringify(scopeForAI(s))}\n</estimate>\n
 JOB TITLES (rate/h): ${titles().map(t => `${t} $${Math.round(titleRate(t))}`).join(', ')}
 DELIVERABLE LIBRARY (id | name | unit | hours = base + per × qty):\n${libTxt}
-SETTINGS: account management ${S.settings.amPct}% of phase hours (min ${S.settings.amMin}h) + ${S.settings.wipHours}h WIP per week — recalculated automatically, so never edit AM/WIP lines directly; change weeks instead.
+SETTINGS: account management ${S.settings.amPct}% of each phase's ${S.settings.amBasis === 'fee' ? 'fee' : 'hours'}${+S.settings.wipHours ? ` + ${S.settings.wipHours}h WIP per week` : ''}; ${+S.settings.contingency || 0}% contingency shown separately on the total — recalculated automatically, so never edit AM/WIP lines directly; change weeks instead.
 ${history ? `\nCONVERSATION SO FAR:\n${history}\n` : ''}
 REQUEST: ${instruction}
 
@@ -2521,10 +2651,12 @@ function vClients() {
 /* ---------------- rate card ---------------- */
 function vRates() {
   return [`<h1>Rate card</h1><span class="sub">Names are internal only — the Scope of Work never shows them</span><span class="grow"></span><button class="btn pri" data-act="addperson"><i class="fa-solid fa-plus"></i>Add person</button>`,
-  `<div class="card" style="max-width:960px"><table class="tbl"><thead><tr><th>Name</th><th>Job title</th><th class="r" style="width:150px">Charge rate / h</th><th class="r" style="width:150px">Cost rate / h</th><th class="r" style="width:80px">Margin</th><th style="width:44px"></th></tr></thead><tbody>
+  `<div class="card pad" style="max-width:960px;margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:wrap;align-items:flex-end">${TIERS.filter(t => t[0] !== 'custom').map(([k, l]) => `<label class="field" style="width:170px"><span>${l} / h</span><div class="row" style="gap:6px"><span class="faint">$</span><input class="in num" type="number" step="10" data-f="tier.${k}" value="${S.settings.tiers?.[k] ?? ''}"></div></label>`).join('')}<p class="hint grow" style="min-width:200px">Change a level's rate here and everyone on that level updates. Use “Custom rate” for anyone priced differently.</p></div></div>
+  <div class="card" style="max-width:960px"><table class="tbl"><thead><tr><th>Name</th><th>Job title</th><th style="width:170px">Level</th><th class="r" style="width:130px">Charge rate / h</th><th class="r" style="width:150px">Cost rate / h</th><th class="r" style="width:80px">Margin</th><th style="width:44px"></th></tr></thead><tbody>
     ${S.people.map(p => `<tr><td><input class="in" data-f="person.name" data-id="${p.id}" value="${esc(p.name)}" placeholder="Name"></td>
       <td><input class="in" list="titleList" data-f="person.title" data-id="${p.id}" value="${esc(p.title)}"></td>
-      <td><div class="row" style="gap:6px"><span class="faint">$</span><input class="in num" style="text-align:right" type="number" step="5" data-f="person.rate" data-id="${p.id}" value="${p.rate}"></div></td>
+      <td><select class="in" data-fc="person.tier" data-id="${p.id}">${TIERS.map(([k, l]) => `<option value="${k}" ${(p.tier || 'custom') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td><div class="row" style="gap:6px"><span class="faint">$</span><input class="in num" style="text-align:right" type="number" step="5" data-f="person.rate" data-id="${p.id}" value="${p.rate}" ${p.tier && p.tier !== 'custom' ? 'disabled title="Set by level — choose Custom rate to override"' : ''}></div></td>
       <td><div class="row" style="gap:6px"><span class="faint">$</span><input class="in num" style="text-align:right" type="number" step="5" data-f="person.cost" data-id="${p.id}" value="${p.cost}"></div></td>
       <td class="r num faint">${p.rate ? Math.round((1 - p.cost / p.rate) * 100) + '%' : '—'}</td>
       <td><button class="ib del" data-act="delperson" data-id="${p.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`).join('')}
@@ -2588,8 +2720,9 @@ function vSettings() {
       <div class="row" style="gap:18px;flex-wrap:wrap">${f('minScale', 'Smallest print scale %', '170px', 'number')}${tg('sowNumber', 'Number phases (Phase One: …)')}${tg('sowDesc', 'Show phase descriptions')}${tg('sowAM', 'List account management')}</div>
     </div>
     <div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="sec-h" style="margin:0"><h3>Estimating</h3></div>
-      <div class="row" style="gap:10px;flex-wrap:wrap">${f('amPct', 'Account mgmt % of phase hours', '200px', 'number')}${f('amMin', 'Min AM hours / phase', '160px', 'number')}${f('wipHours', 'WIP hours / week', '140px', 'number')}
+      <div class="row" style="gap:10px;flex-wrap:wrap">${f('amPct', 'Account mgmt % of each phase fee', '220px', 'number')}${f('wipHours', 'Extra WIP hours / week (0 = off)', '210px', 'number')}${f('contingency', 'Contingency % (new scopes)', '190px', 'number')}
       <label class="field grow"><span>Account mgmt job title</span><select class="in" data-fc="set.amTitle">${titles().map(t => `<option ${t === st.amTitle ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+      <label class="field"><span>Contingency wording (shown on the Scope of Work when contingency is on)</span><textarea class="in" data-f="set.contNote" rows="4">${esc(st.contNote || '')}</textarea></label>
       <div class="row" style="gap:10px;flex-wrap:wrap">${f('markup', 'Default external markup %', '200px', 'number')}${tg('calibrate', 'Calibrate hours with pricing model')}</div>
     </div>
     <div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="sec-h" style="margin:0"><h3>AI</h3></div>
@@ -2637,12 +2770,14 @@ function exportPDF() {
 
 /* ---------------- actions ---------------- */
 async function readBrief() {
-  const d = window._draft; if (!d.brief || d.brief.trim().length < 15) return toast('Add a brief first');
-  const done = loader(S.settings.ai ? 'Reading the brief…' : 'Scanning the brief…');
+  const d = window._draft, ent = entered(d), txt = contextText(d);
+  if (!ent.length && txt.length < 15) return toast('Add your deliverables, call notes or a brief');
+  const canRead = txt.length >= 15;
+  const done = loader(canRead ? (S.settings.ai ? 'Reading the brief…' : 'Scanning the brief…') : 'Setting up…');
   let rv = null, err = '';
-  if (S.settings.ai) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
-  if (!rv) { rv = localReview(d); rv.reader = { mode: 'local', error: err, aiOff: !S.settings.ai }; }
-  rv.calib = calibrate(d.brief); d.review = rv; if (!d.name && rv.title) d.name = rv.title;
+  if (S.settings.ai && canRead) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
+  if (!rv) rv = manualReview(d, canRead ? { mode: 'local', error: err, aiOff: !S.settings.ai } : { mode: 'manual' });
+  rv.calib = calibrate(txt); d.review = rv; if (!d.name && rv.title) d.name = rv.title;
   done(); render(); window.scrollTo(0, 0);
 }
 async function buildFromDraft() {
@@ -2670,9 +2805,17 @@ function addLineTo(p, v) {
 const ACT = {
   rvqty: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.qty = Math.max(1, r.qty + +a.dataset.d); if (r.auto && r.libId) r.hours = libHours(lib(r.libId), r.qty); render(); },
   rvopen: a => { const id = a.dataset.id; rvOpen.has(id) ? rvOpen.delete(id) : rvOpen.add(id); render(); },
+  rvuseq: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.qty = r.briefQty; if (r.auto && r.libId) r.hours = libHours(lib(r.libId), r.qty); render(); },
   rvweeks: a => { const rv = window._draft.review; rv.weeks = Math.max(1, rv.weeks + +a.dataset.d); rv.weeksSource = 'Set by you'; render(); },
   rvinclude: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.on = true; r.missed = false; render(); },
   send: () => sendModal(),
+  dadd: () => { window._draft.dels.push({ id: uid(), name: '', libId: null, qty: 1, spec: '' }); render(); const n = [...document.querySelectorAll('.dl-name')].pop(); n?.focus(); },
+  dquick: a => { const L = lib(a.dataset.id); window._draft.dels.push({ id: uid(), name: L.name, libId: L.id, qty: Math.max(1, +a.dataset.q || 1), spec: '' }); render(); },
+  ddel: a => { const d = window._draft; d.dels = d.dels.filter(x => x.id !== a.dataset.id); render(); },
+  dqty: a => { const x = window._draft.dels.find(y => y.id === a.dataset.id); x.qty = Math.max(1, (+x.qty || 1) + +a.dataset.d); render(); },
+  dph: a => { const d = window._draft, n = a.dataset.n; d.phOff = d.phOff.includes(n) ? d.phOff.filter(x => x !== n) : [...d.phOff, n]; render(); },
+  dphdel: a => { const d = window._draft; d.phCustom = d.phCustom.filter(x => x !== a.dataset.n); render(); },
+  dphadd: () => { const el = $('#phNew'), v = el?.value.trim(); if (!v) return el?.focus(); const d = window._draft; if (!d.phCustom.includes(v)) d.phCustom.push(v); render(); },
   aion: () => { S.settings.ai = true; save(); readBrief(); },
   rvline: a => { const el = document.getElementById('bl-' + a.dataset.l); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },
   revsave: () => revSaveModal(),
@@ -2701,6 +2844,7 @@ const ACT = {
   seg: a => {
     const k = a.dataset.k, v = a.dataset.v;
     if (k === 'rvtype' || k === 'rvsize') { const rv = window._draft.review; rv[k === 'rvtype' ? 'type' : 'size'] = v; rv.team = [...new Set([...rv.team, ...suggestTeam(rv.type, rv.size, rv.rows)])]; if (!/brief|you/i.test(rv.weeksSource || '')) rv.weeks = tpl(rv.type).weeks[rv.size]; return render(); }
+    if (k === 'dtype' || k === 'dsize') { window._draft[k === 'dtype' ? 'type' : 'size'] = v; return render(); }
     if (k === 'pricing') { const s = cur(); histMark(); s.range = { ...(s.range || {}), on: v === 'range' }; touch(); render(); return; }
     UI[k] = v; saveUI(); render();
   },
@@ -2747,7 +2891,7 @@ const ACT = {
   editpast: a => pastModal(draftFromPast(S.past.find(p => p.id === a.dataset.id))),
   applyrate: a => { const t = a.dataset.t; S.people.filter(p => p.title === t).forEach(p => { p.rate = Math.round(+a.dataset.r); if (a.dataset.c) p.cost = Math.round(+a.dataset.c); }); save(); render(); toast(`${t} rates updated`); },
   delpast: async a => { if (await confirmBox('Remove this scope from the pricing model?', 'Remove')) { S.past = S.past.filter(p => p.id !== a.dataset.id); save(); render(); } },
-  addperson: () => { S.people.push({ id: uid(), name: '', title: '', rate: 200, cost: 80 }); save(); render(); },
+  addperson: () => { S.people.push({ id: uid(), name: '', title: '', tier: 'junior', rate: S.settings.tiers?.junior || 250, cost: 80 }); save(); render(); },
   delperson: async a => { const used = S.scopes.some(s => s.phases.some(p => p.items.some(i => i.lines.some(l => l.personId === a.dataset.id)))); if (await confirmBox(used ? 'This person is on existing estimates — those lines will show $0 until reassigned. Delete?' : 'Delete this person?')) { S.people = S.people.filter(r => r.id !== a.dataset.id); save(); render(); } },
   addlib: () => { S.library.unshift({ id: uid(), name: 'New deliverable', unit: 'each', kw: [], tracks: { design: { base: 0, per: 2, title: T.DES } } }); save(); render(); },
   dellib: async a => { if (await confirmBox('Remove this deliverable from the library?')) { S.library = S.library.filter(d => d.id !== a.dataset.id); save(); render(); } },
@@ -2813,8 +2957,10 @@ function setField(el) {
     touch(); if (key === 'personId') return render(); return updateTotals();
   }
   if (obj === 'set') { S.settings[key] = val; save(); if (key === 'agency') $('#agencyTag').textContent = v; return; }
+  if (obj === 'tier') { S.settings.tiers = { ...(S.settings.tiers || {}), [key]: +v || 0 }; S.people.forEach(p => { if (p.tier && p.tier !== 'custom') p.rate = S.settings.tiers[p.tier] || p.rate; }); save(); return; }
   if (obj === 'person') {
     const p = S.people.find(x => x.id === d.id);
+    if (key === 'tier') { p.tier = v; if (v !== 'custom') p.rate = S.settings.tiers?.[v] || p.rate; save(); return render(); }
     if (key === 'title') {
       const old = p.title; p.title = v;
       if (old && v && !S.people.some(x => x !== p && x.title === old)) {
@@ -2859,7 +3005,8 @@ document.addEventListener('input', e => {
   if (el.dataset.f && el.dataset.f !== 'person.title') setField(el);
   if (el.hasAttribute('data-auto')) autosize(el);
   if (el.dataset.draft === 'client') { const h = $('#clientHint'); if (h) h.innerHTML = clientHint(el.value); }
-  if (el.dataset.draft) { window._draft[el.dataset.draft] = el.value; if (el.dataset.draft === 'brief') { clearTimeout(window._lc); window._lc = setTimeout(liveChips, 300); } }
+  if (el.dataset.del) { const x = window._draft.dels.find(y => y.id === el.dataset.del), k = el.dataset.k; if (k === 'qty') x.qty = Math.max(1, Math.round(+el.value || 1)); else x[k] = el.value; if (k === 'name') { const L = S.library.find(y => normTxt(y.name) === normTxt(el.value)); x.libId = L ? L.id : null; } }
+  if (el.dataset.draft) { window._draft[el.dataset.draft] = el.value; if (el.dataset.draft === 'brief' || el.dataset.draft === 'notes') { clearTimeout(window._lc); window._lc = setTimeout(liveChips, 300); } }
   if (el.dataset.rvrow && el.type !== 'checkbox' && el.tagName !== 'SELECT' && el.dataset.k !== 'qty') setReview(el);
   if (el.dataset.rvext && el.type !== 'checkbox' && el.tagName !== 'SELECT') setReview(el);
   if (el.hasAttribute('data-csearch')) { window._cq = el.value; const pos = el.selectionStart; render(); const n = $('[data-csearch]'); n.focus(); n.setSelectionRange(pos, pos); }
@@ -2882,6 +3029,8 @@ document.addEventListener('change', async e => {
   if (el.hasAttribute('data-rangetog')) { const s = cur(); histMark(); s.range = { lo: 10, hi: 15, ...(s.range || {}), on: el.checked }; touch(); render(); toast(el.checked ? 'Quoting as a range' : 'Back to a fixed price'); }
   if (d.chg === 'filter') { UI.filter = el.value; saveUI(); render(); }
   if (d.chg === 'teamadd' && el.value) { cur().team.push(el.value); touch(); render(); }
+  if (d.del && d.k === 'name') render();
+  if (el.id === 'phNew' && el.value.trim()) ACT.dphadd();
   if (el.hasAttribute('data-applycal')) { window._draft.applyCal = el.checked; rvFooterUpdate(); }
   if (el.hasAttribute('data-aitog')) { S.settings.ai = el.checked; save(); }
   if (el.hasAttribute('data-briefup') && el.files[0]) {
