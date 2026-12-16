@@ -701,8 +701,8 @@ const BORN_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1841.72 
 
 /* ---------------- seed (from Born quote templates) ---------------- */
 const T = { SD: 'Strategy Director', CD: 'Creative Director', DD: 'Design Director', AD: 'Art Director', CW: 'Copywriter', ST: 'Strategist', DES: 'Designer', DM: 'Digital Marketer', AM: 'Account Manager', DEV: 'Developer', MO: 'Motion Designer' };
-const TIERS = [['founder', 'Founder'], ['senior', 'Senior / Director'], ['junior', 'Junior / Mid'], ['custom', 'Custom rate']];
-const tierGuess = t => /founder/i.test(t || '') ? 'founder' : /director|senior|lead|head/i.test(t || '') ? 'senior' : 'junior';
+const TIERS = [['founder', 'Founder'], ['senior', 'Senior / Director'], ['junior', 'Junior / Mid'], ['accounts', 'Accounts'], ['custom', 'Custom rate']];
+const tierGuess = t => /founder/i.test(t || '') ? 'founder' : /account/i.test(t || '') ? 'accounts' : /director|senior|lead|head/i.test(t || '') ? 'senior' : 'junior';
 const CONT_NOTE = `All projects must include a 10% contingency allowance in the scope and budget approved by the client before work begins.
 This allowance covers minor changes, additional revisions and unforeseen requirements that arise during the project. It is not invoiced upfront or automatically charged.
 We will flag any additional work and its cost before drawing on the contingency, and only invoice the amount used.
@@ -782,7 +782,7 @@ const SEED_EXTERNALS = [
 ];
 const DEFAULT_SETTINGS = {
   agency: 'Born', company: 'Born Agency Pty Ltd', address: '507 Crown Street\nSurry Hills NSW 2010', abn: 'ABN 18 661 056 631',
-  gst: 10, round: 10, markup: 30, amPct: 10, amMin: 0, wipHours: 0, amBasis: 'fee', amTitle: T.AM, tiers: { founder: 450, senior: 350, junior: 250 }, contingency: 10, contNote: CONT_NOTE,
+  gst: 10, round: 10, markup: 30, amPct: 10, amMin: 0, wipHours: 0, amBasis: 'fee', amTitle: T.AM, tiers: { founder: 450, senior: 350, junior: 250, accounts: 250 }, contingency: 10, contNote: CONT_NOTE,
   sowNote: '*The scope includes 2 rounds of changes on all deliverables',
   terms: 'By approving this quote you are agreeing to our Terms and Conditions set out at:\nhttps://www.borntheagency.com/termsconditions',
   sowNumber: true, minScale: 75, sowDesc: true, sowAM: false, ai: true, apiKey: '', model: 'claude-sonnet-5-5', readModel: 'claude-opus-5-5', notes: DEFAULT_NOTES, calibrate: true,
@@ -826,6 +826,12 @@ function migrate1215() {
   Object.assign(st, { amBasis: 'fee', amPct: 10, amMin: 0, wipHours: 0, contingency: 10, contNote: st.contNote || CONT_NOTE, mig1215: true });
   return true;
 }
+function migrate1216() {
+  const st = S.settings; if (st.mig1216) return false;
+  st.tiers = { ...(st.tiers || {}), accounts: st.tiers?.accounts ?? 250 };
+  S.people.forEach(p => { if (/account/i.test(p.title || '') && p.tier !== 'custom' && p.tier !== 'founder') { p.tier = 'accounts'; p.rate = st.tiers.accounts; } });
+  st.mig1216 = true; return true;
+}
 function normScope(s, d = S) {
   const map = d?.settings?.personMap || {};
   s.weeks = s.weeks || s.signals?.weeks || 6; s.team = s.team || []; s.clientCo = s.clientCo || { name: '', address: '', abn: '' };
@@ -837,7 +843,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
-try { migrate1215(); } catch (e) { console.error(e); }
+try { migrate1215(); migrate1216(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -922,7 +928,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
-    try { migrate1215(); } catch (e) { console.error(e); }
+    try { migrate1215(); migrate1216(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
