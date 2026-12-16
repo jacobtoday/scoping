@@ -510,6 +510,16 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .dp-g{margin-bottom:10px}.dp-h{display:flex;gap:8px;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--t2);margin-bottom:4px}.dp-h .num{margin-left:auto}
 .dp-i{padding:3px 0 3px 10px;border-left:2px solid var(--border);color:var(--t1)}
 table.lib td:first-child{min-width:250px}table.lib td.n{width:56px}table.lib td.n input{width:48px}table.lib select{max-width:150px}
+.lb{padding:4px 0}.lb-grp{padding:14px 18px 6px;font-weight:600;font-size:13px;border-top:1px solid var(--border)}.lb-grp:first-child{border-top:none}
+.lb-row{display:grid;grid-template-columns:minmax(220px,300px) 1fr 60px 32px;gap:12px;align-items:center;padding:6px 18px}
+.lb-row:hover{background:var(--bg-soft)}
+.lb-name{border:1px solid transparent;background:transparent;border-radius:7px;padding:6px 8px;font:inherit;font-size:13.5px;width:100%}.lb-name:hover,.lb-name:focus{border-color:var(--border-str);background:#fff;outline:none}
+.lb-roles{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lb-role{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:2px 8px 2px 4px;font-size:12.5px}
+.lb-role select{border:none;background:transparent;font:inherit;padding:3px 2px;max-width:150px;cursor:pointer}
+.lb-role input{width:40px;border:none;background:transparent;font:inherit;font-weight:600;text-align:right;padding:3px 0}.lb-role span{color:var(--t3)}
+.lb-add{width:26px;height:26px;border-radius:8px;border:1px dashed var(--border-str);background:transparent;color:var(--t3);cursor:pointer;font-size:11px}
+.lb-tot{text-align:right;font-size:13px}
 .rv-phase{margin-bottom:14px}.tplb{background:var(--bg-soft);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--t2)}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
 .rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
 .linkbtn{color:var(--t2)}
@@ -2861,20 +2871,14 @@ function vLibrary() {
   const tOpts = sel => titles().map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
   let body = '';
   if (tab === 'deliverables') {
-    const cat = UI.libCat || 'all', slots = [['design', 'Lead role'], ['copy', 'Second role'], ['production', 'Third role']];
-    const rowsOf = c => S.library.filter(d => (d.cat || 'design') === c);
-    const tr = d => `<tr><td><input data-f="lib.name" data-id="${d.id}" value="${esc(d.name)}"><input data-f="lib.kw" data-id="${d.id}" value="${esc(d.kw.join(', '))}" placeholder="words to match in briefs" style="font-size:11.5px;color:var(--t3)"></td><td><input data-f="lib.unit" data-id="${d.id}" value="${esc(d.unit)}"></td>
-      ${slots.map(([k]) => { const t = d.tracks[k] || {}; return `<td style="width:150px"><select data-fc="lib.title" data-id="${d.id}" data-tr="${k}"><option value="">—</option>${titles().map(x => `<option ${t.title === x && (t.base || t.per) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td><td class="n"><input type="number" step="0.5" min="0" data-f="lib.base" data-id="${d.id}" data-tr="${k}" value="${t.base || ''}" placeholder="0"></td><td class="n"><input type="number" step="0.25" min="0" data-f="lib.per" data-id="${d.id}" data-tr="${k}" value="${t.per || ''}" placeholder="0"></td>`; }).join('')}
-      <td class="num faint" style="text-align:right">${hrs(TRACKS.reduce((a, [k]) => a + trackHours(d, k, 1), 0))}</td><td><select data-fc="lib.cat" data-id="${d.id}" title="Category">${LIB_CATS.map(([k, l]) => `<option value="${k}" ${(d.cat || 'design') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td><button class="ib del" data-act="dellib" data-id="${d.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`;
-    body = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:12px">${seg('libCat', cat, [['all', 'All'], ...LIB_CATS])}<span class="hint grow">Born's standard deliverables. Hours = base + per unit × quantity, for up to three roles. Used to estimate pasted deliverables and to price anything the AI matches.</span></div>
-    <div class="card" style="overflow-x:auto"><table class="ed lib"><thead><tr><th>Deliverable</th><th style="width:90px">Unit</th>${slots.map(([, l]) => `<th colspan="3">${l} <span class="faint" style="text-transform:none;font-weight:400">who · base · per</span></th>`).join('')}<th style="width:60px;text-align:right">×1</th><th style="width:130px">Category</th><th style="width:34px"></th></tr></thead>
-    ${LIB_CATS.filter(([k]) => cat === 'all' || cat === k).map(([k, l]) => rowsOf(k).length || cat === k ? `<tbody><tr class="grp"><td colspan="14"><b>${l}</b> <span class="faint">${rowsOf(k).length}</span></td></tr>${rowsOf(k).map(tr).join('')}</tbody>` : '').join('')}
-    </table></div>`;
-  } else if (tab === 'externals') {
-    body = `<p class="hint" style="margin-bottom:12px">Third-party costs. Client price = cost × (1 + markup). Media is usually passed through at 0%.</p>
-    <div class="card" style="max-width:1000px"><table class="ed"><thead><tr><th>Item</th><th>Brief keywords</th><th style="width:130px">Group</th><th style="width:150px">Default supplier</th><th class="n" style="width:110px;text-align:right">Default cost</th><th class="n" style="text-align:right">Markup %</th><th style="width:34px"></th></tr></thead><tbody>
-    ${S.externals.map(x => `<tr><td><input data-f="ext.name" data-id="${x.id}" value="${esc(x.name)}"></td><td><input data-f="ext.kw" data-id="${x.id}" value="${esc(x.kw.join(', '))}" style="color:var(--t2)"></td><td><select data-fc="ext.group" data-id="${x.id}">${[['production', 'Production'], ['research', 'Research'], ['media', 'Media buy']].map(([k, l]) => `<option value="${k}" ${x.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td><input data-f="ext.supplier" data-id="${x.id}" value="${esc(x.supplier)}"></td><td><input type="number" step="100" data-f="ext.cost" data-id="${x.id}" value="${x.cost}"></td><td><input type="number" data-f="ext.markup" data-id="${x.id}" value="${x.markup}"></td><td><button class="ib del" data-act="delext" data-id="${x.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`).join('')}
-    </tbody></table></div>`;
+    const cat = UI.libCat || 'all', rowsOf = c => S.library.filter(d => (d.cat || 'design') === c);
+    const tot = d => TRACKS.reduce((a, [k]) => a + trackHours(d, k, 1), 0);
+    const row = d => { const used = TRACKS.filter(([k]) => d.tracks[k] && (d.tracks[k].base || d.tracks[k].per));
+      return `<div class="lb-row"><input class="lb-name" data-f="lib.name" data-id="${d.id}" value="${esc(d.name)}">
+        <div class="lb-roles">${used.map(([k]) => `<span class="lb-role"><select data-fc="lib.title" data-id="${d.id}" data-tr="${k}"><option value="">Remove</option>${titles().map(x => `<option ${d.tracks[k].title === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><input class="num" type="number" step="0.5" min="0" data-f="lib.hrs" data-id="${d.id}" data-tr="${k}" value="${trackHours(d, k, 1)}"><span>h</span></span>`).join('')}${used.length < 3 ? `<button class="lb-add" data-act="libroleadd" data-id="${d.id}" title="Add a role"><i class="fa-solid fa-plus"></i></button>` : ''}</div>
+        <b class="lb-tot num">${hrs(tot(d))}</b><button class="ib del" data-act="dellib" data-id="${d.id}" title="Delete"><i class="fa-regular fa-trash-can"></i></button></div>`; };
+    body = `<div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:12px">${seg('libCat', cat, [['all', 'All'], ...LIB_CATS])}<span class="hint grow">Rough hours per item and who does it.</span></div>
+    <div class="card lb">${LIB_CATS.filter(([k]) => cat === 'all' || cat === k).map(([k, l]) => `<div class="lb-grp">${l} <span class="faint">${rowsOf(k).length}</span></div>${rowsOf(k).map(row).join('')}`).join('')}</div>`;
   } else {
     const t = tpl(UI.tplId || S.templates[0].id);
     body = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap">${seg('tplId', t.id, S.templates.map(x => [x.id, x.name]))}<span class="hint grow">Core phases from Born's quote templates. Hours per size; 0 = not included. Deliverables are added after these.</span></div>
@@ -3098,6 +3102,7 @@ const ACT = {
   addperson: () => { S.people.push({ id: uid(), name: '', title: '', tier: 'junior', rate: S.settings.tiers?.junior || 250, cost: 80 }); save(); render(); },
   delperson: async a => { const used = S.scopes.some(s => s.phases.some(p => p.items.some(i => i.lines.some(l => l.personId === a.dataset.id)))); if (await confirmBox(used ? 'This person is on existing estimates — those lines will show $0 until reassigned. Delete?' : 'Delete this person?')) { S.people = S.people.filter(r => r.id !== a.dataset.id); save(); render(); } },
   addlib: () => { S.library.unshift({ id: uid(), name: 'New deliverable', unit: 'each', kw: [], cat: UI.libCat && UI.libCat !== 'all' ? UI.libCat : 'design', tracks: { design: { base: 0, per: 2, title: T.DES } } }); save(); render(); },
+  libroleadd: a => { const L = S.library.find(x => x.id === a.dataset.id), k = TRACKS.map(([k]) => k).find(k => !(L.tracks[k] && (L.tracks[k].base || L.tracks[k].per))); if (!k) return; L.tracks[k] = { base: 0, per: 2, title: T.DES }; save(); render(); },
   dellib: async a => { if (await confirmBox('Remove this deliverable from the library?')) { S.library = S.library.filter(d => d.id !== a.dataset.id); save(); render(); } },
   addext: () => { S.externals.unshift({ id: uid(), name: 'New external cost', group: 'production', kw: [], cost: 0, markup: S.settings.markup, supplier: '' }); save(); render(); },
   delext: async a => { if (await confirmBox('Remove this external cost?')) { S.externals = S.externals.filter(d => d.id !== a.dataset.id); save(); render(); } },
@@ -3179,6 +3184,7 @@ function setField(el) {
     const L = S.library.find(x => x.id === d.id);
     if (key === 'kw') L.kw = v.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
     else if (key === 'title' && !v) { delete L.tracks[d.tr]; save(); return render(); }
+    else if (key === 'hrs') { const t = L.tracks[d.tr]; t.base = 0; t.per = Math.max(0, +v || 0); const tt = el?.closest?.('.lb-row')?.querySelector('.lb-tot'); if (tt) tt.textContent = hrs(TRACKS.reduce((a, [k]) => a + trackHours(L, k, 1), 0)); save(); return; }
     else if (['base', 'per', 'title'].includes(key)) { const t = L.tracks[d.tr] || (L.tracks[d.tr] = { base: 0, per: 0, title: d.tr === 'copy' ? T.CW : T.DES }); t[key] = key === 'title' ? v : +v || 0; if (!t.base && !t.per && key !== 'title') delete L.tracks[d.tr]; }
     else L[key] = v;
     save(); return;
