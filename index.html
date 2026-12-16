@@ -504,6 +504,14 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .phc{border:1px solid var(--border-str);background:#fff;border-radius:99px;padding:6px 13px;font-size:13px;color:var(--t3);text-decoration:line-through;text-decoration-color:var(--t4)}
 .phc.on{background:var(--t1);color:#fff;border-color:var(--t1);text-decoration:none}.phc i{font-size:10px;margin-right:6px}
 .ph-add{display:inline-flex;gap:4px}.ph-add .in{width:150px;padding:6px 10px;font-size:13px}
+.del-wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start}
+.del-txt{min-height:260px;line-height:1.6;font-size:13.5px;resize:vertical}
+.del-prev{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-height:260px;font-size:13px}
+.dp-g{margin-bottom:10px}.dp-h{display:flex;gap:8px;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--t2);margin-bottom:4px}.dp-h .num{margin-left:auto}
+.dp-i{padding:3px 0 3px 10px;border-left:2px solid var(--border);color:var(--t1)}
+.rv-phase{margin-bottom:14px}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
+.rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
+.linkbtn{color:var(--t2)}
 .dl-list{display:flex;flex-direction:column;gap:6px}
 .dl-row{display:grid;grid-template-columns:minmax(0,1.3fr) auto 54px minmax(0,1fr) 18px 30px;gap:8px;align-items:center;background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px 8px}
 .dl-row .in{border-color:transparent;box-shadow:none;background:transparent}.dl-row .in:focus{border-color:var(--border-str);background:#fff}
@@ -1169,10 +1177,62 @@ async function aiCopy(s) {
 
 /* ---------------- review (step 2 of a new estimate) ---------------- */
 const unitOf = id => lib(id)?.unit || 'each';
+/* work types — each one picked becomes its own phase */
+const WORK_TYPES = [
+  { id: 'campaign', name: 'Campaign', tpl: 'campaign', re: /campaign|creative (idea|platform|concept|route)|big idea|concept|tvc|radio|ooh|out of home|activation|launch|advertis|social/i },
+  { id: 'branding', name: 'Branding', tpl: 'branding', re: /brand|logo|identity|naming|\bname\b|guidelines|tone of voice|visual language|style ?guide|sub-?brand/i },
+  { id: 'design', name: 'Ad hoc design', tpl: 'other', re: /brochure|flyer|poster|report|presentation|deck|signage|stationery|menu|invitation|infographic|template|layout|edm|newsletter/i },
+  { id: 'uxui', name: 'UX/UI', tpl: 'other', re: /\bux\b|\bui\b|website|web ?site|\bapp\b|wireframe|prototype|user (journey|flow|testing)|sitemap|landing page|interface|digital product/i },
+  { id: 'production', name: 'Production', tpl: 'other', re: /production|shoot|film|video|photo|print|finished art|artwork|resiz|adapt|roll ?out|edit\b|editing|animation|motion|cut ?downs?/i },
+];
+const wt = id => WORK_TYPES.find(w => w.id === id);
+const STRAT_RE = /strateg|insight|research|discovery|workshop|audit|positioning|planning|reverse brief|immersion|persona|audience/i;
+function phaseNames(d) { return [...WORK_TYPES.filter(w => (d.types || []).includes(w.id)).map(w => w.name), ...(d.phCustom || [])]; }
+/* one deliverable per line; a line that is just a phase name groups what follows */
+function parseDelText(text, phases = []) {
+  const out = []; let cur = null;
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const ln = raw.replace(/^\s*(?:[-•*▪◦–·]|\d{1,2}[.)]|[a-z][.)])\s+/i, '').replace(/\s+/g, ' ').trim(); if (!ln) { cur = null; return; }
+    const head = normTxt(ln.replace(/^#+\s*/, '').replace(/(phase|work)\s*$/i, '').replace(/[:\-–]\s*$/, ''));
+    const w = WORK_TYPES.find(x => normTxt(x.name) === head || x.id === head || (x.id === 'uxui' && /^ux ?ui$|^ux$|^ui$/.test(head)) || (x.id === 'design' && head === 'design'));
+    const p = phases.find(n => normTxt(n) === head);
+    if (ln.length < 40 && (p || w)) { cur = p || w.name; return; }
+    out.push({ name: ln.replace(/[;,.]$/, ''), phase: cur });
+  });
+  return out;
+}
+function guessPhase(name, phases) {
+  if (!phases.length) return 'Scope'; if (phases.length === 1) return phases[0];
+  const hit = phases.find(p => { const w = WORK_TYPES.find(x => x.name === p); return w ? w.re.test(name) : normTxt(name).includes(normTxt(p)); });
+  if (hit) return hit;
+  if (STRAT_RE.test(name)) return phases.find(p => p === 'Branding' && /brand|position|naming/i.test(name)) || phases.find(p => p === 'Campaign' || p === 'Branding') || phases[0];
+  return phases.find(p => p === 'Ad hoc design') || phases[0];
+}
+const mergeRoles = rs => Object.values(rs.reduce((a, x) => { (a[x.title] = a[x.title] || { title: x.title, hours: 0 }).hours += +x.hours || 0; return a; }, {})).map(x => ({ ...x, hours: r05(x.hours) }));
+function libRoles(L, qty) { const h = libHours(L, qty); return TRACKS.filter(([k]) => h[k] > 0).map(([k]) => ({ title: L.tracks[k]?.title || (k === 'copy' ? T.CW : k === 'production' ? T.DES : T.AD), hours: h[k] })); }
+function guessRoles(name, size = 'mid') {
+  const m = detect(name)[0]; if (m && lib(m.id)) return libRoles(lib(m.id), Math.max(1, m.qty || 1));
+  const n = normTxt(name);
+  for (const t of S.templates) for (const ph of t.phases) for (const it of ph.items) { const tn = normTxt(it.name); if (tn.length > 5 && (n === tn || n.includes(tn))) { const r = it.lines.filter(l => (l.hours[size] || 0) > 0).map(l => ({ title: l.title, hours: l.hours[size] })); if (r.length) return r; } }
+  if (STRAT_RE.test(name)) return [{ title: T.ST, hours: 16 }, { title: T.SD, hours: 4 }];
+  if (/campaign|idea|concept|creative route/i.test(name)) return [{ title: T.CD, hours: 8 }, { title: T.AD, hours: 20 }, { title: T.CW, hours: 16 }];
+  if (/naming|copy|tone of voice|messaging|script|content/i.test(name)) return [{ title: T.CW, hours: 12 }, { title: T.CD, hours: 3 }];
+  if (/logo|identity|visual language|brand/i.test(name)) return [{ title: T.DD, hours: 6 }, { title: T.AD, hours: 24 }];
+  if (/\bux\b|\bui\b|wireframe|prototype|journey|sitemap/i.test(name)) return [{ title: T.DES, hours: 20 }, { title: T.DD, hours: 4 }];
+  if (/website|web ?site|\bbuild\b|develop/i.test(name)) return [{ title: T.DEV, hours: 30 }, { title: T.DES, hours: 16 }];
+  if (/video|motion|animation/i.test(name)) return [{ title: T.MO, hours: 16 }, { title: T.AD, hours: 4 }];
+  return [{ title: T.DES, hours: 8 }];
+}
+function withRoles(r, phases, size) {
+  if (!r.roles) r.roles = mergeRoles(r.libId && lib(r.libId) ? libRoles(lib(r.libId), r.qty || 1) : guessRoles(r.name + ' ' + (r.spec || ''), size));
+  if (!r.phase || !phases.includes(r.phase)) r.phase = guessPhase(r.name + ' ' + (r.spec || ''), phases);
+  return r;
+}
 function rowFromLib(d, qty, extra = {}) { return { id: uid(), on: true, name: d.name, libId: d.id, qty, spec: '', source: '', verified: true, auto: true, hours: libHours(d, qty), ...extra }; }
 function extRow(x, extra = {}) { return { id: uid(), on: true, name: x.name, extId: x.id, group: x.group, supplier: x.supplier || '', cost: x.cost || 0, markup: x.markup ?? S.settings.markup, source: '', ...extra }; }
 function suggestTeam(type, size, rows) {
   const ts = new Set([S.settings.amTitle]);
+  if (rows.some(r => r.roles)) { rows.filter(r => r.on && r.roles).forEach(r => r.roles.forEach(x => +x.hours > 0 && ts.add(x.title))); return [...ts].map(t => personFor(t)?.id).filter((v, i, a) => v && a.indexOf(v) === i); }
   tpl(type).phases.forEach(ph => ph.items.forEach(it => it.lines.forEach(l => { if ((l.hours[size] || 0) > 0) ts.add(l.title); })));
   rows.filter(r => r.on).forEach(r => { const d = lib(r.libId); TRACKS.forEach(([k]) => { if ((r.hours[k] || 0) > 0) ts.add(d?.tracks[k]?.title || (k === 'copy' ? T.CW : T.DES)); }); });
   return [...ts].map(t => personFor(t)?.id).filter((v, i, a) => v && a.indexOf(v) === i);
@@ -1299,31 +1359,32 @@ const TOOL_CHECK = { name: 'check_reading', description: 'Report anything the ex
 
 /* the text the AI reads: brief first, then the initial call notes */
 function contextText(d) { return [d.brief?.trim(), d.notes?.trim() ? 'INITIAL CALL NOTES\n' + d.notes.trim() : ''].filter(Boolean).join('\n\n'); }
-const entered = d => (d.dels || []).filter(x => String(x.name || '').trim());
+const entered = d => parseDelText(d.delText, phaseNames(d));
 function enteredRow(e) {
-  const L = lib(e.libId) || (!e.libId && S.library.find(x => normTxt(x.name) === normTxt(e.name))), qty = Math.max(1, Math.round(+e.qty || 1));
-  return { id: uid(), on: true, entered: true, name: e.name.trim(), libId: L ? L.id : null, presetLib: !!L, qty, spec: e.spec || '', source: '', lines: [], verified: true, auto: !!L, hours: L ? libHours(L, qty) : { design: 4, copy: 0, production: 0 } };
+  return { id: uid(), on: true, entered: true, name: e.name, phase: e.phase || null, phaseSet: !!e.phase, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, hours: { design: 0, copy: 0, production: 0 } };
 }
 /* no AI (or nothing to read): your list, plus anything the keyword scan spots as a suggestion */
 function manualReview(d, reader) {
   const ent = entered(d), txt = contextText(d);
-  const base = ent.length ? null : localReview({ ...d, brief: txt });
+  const base = ent.length || !txt ? null : localReview({ ...d, brief: txt });
   const rows = base ? base.rows : ent.map(enteredRow);
   if (!base && txt) { const got = new Set(rows.map(r => r.libId).filter(Boolean)); detect(txt).filter(m => !got.has(m.id)).forEach(m => rows.push(rowFromLib(lib(m.id), m.qty, { on: false, missed: true, source: sentenceAt(txt, m.at) }))); }
   const ext = base ? base.ext : detectExt(txt).map(m => extRow(extLib(m.id), { source: sentenceAt(txt, m.at) }));
-  const sg = signals(txt), type = d.type || base?.type || guessType(txt), budget = +d.budget || sg.budget;
+  const sg = signals(txt), type = wt((d.types || [])[0])?.tpl || base?.type || guessType(txt), budget = +d.budget || sg.budget;
   const size = d.size && d.size !== 'auto' ? d.size : guessSize(budget, rows.filter(r => r.on).length);
-  return { type, size, weeks: +d.weeks || sg.weeks || tpl(type).weeks[size], weeksSource: +d.weeks ? 'Set by you' : sg.weeks ? 'From brief' : 'Template default', budget, rows, ext, team: suggestTeam(type, size, rows), teamReason: '', assumptions: [], ai: false, summary: '', reader };
+  return { type, size, types: [...(d.types || [])], phases: phaseNames(d), weeks: +d.weeks || sg.weeks || tpl(type).weeks[size], weeksSource: +d.weeks ? 'Set by you' : sg.weeks ? 'From brief' : 'Template default', budget, rows, ext, team: suggestTeam(type, size, rows), teamReason: '', assumptions: [], ai: false, summary: '', reader };
 }
+const txtSummary = ex => ex.summary ? `\nPROJECT SUMMARY: ${ex.summary}` : '';
 async function aiReadBriefV2(d, progress = () => {}) {
   const lines = cleanBrief(contextText(d)), nb = numbered(lines), ent = entered(d);
   const sys = `You are a senior producer at ${S.settings.agency}, an Australian creative agency. You read client briefs and call notes with forensic care, line by line. You never miss a requested deliverable, never invent one, and never count something the client supplies or excludes. Quantities must match the source exactly.`;
   const readModel = S.settings.readModel || S.settings.model;
-  const entTxt = ent.length ? `\n\nTHE PRODUCER'S DELIVERABLE LIST — agreed with the client, this is the scope:\n${ent.map((x, i) => `E${i} | ${x.name} | qty ${x.qty || 1} | ${x.spec || ''}`).join('\n')}\n
+  const entTxt = ent.length ? `\n\nTHE PRODUCER'S DELIVERABLE LIST — agreed with the client, this is the scope:\n${ent.map((x, i) => `E${i} | ${x.name}${x.phase ? ` | ${x.phase}` : ''}`).join('\n')}\n
 For each deliverable in the text that is the same thing as a producer item, set entered_index to that item's number and capture every detail the text gives (sizes, formats, page counts, durations, channels) in spec. Anything the text asks for that is NOT on the producer's list: record it with entered_index null — it becomes a suggestion, so only include genuine deliverables.` : '';
 
-  progress('Reading the brief and call notes line by line…');
-  const ex = await callAITool(sys, `PROJECT: ${d.name || '(untitled)'}\nCLIENT: ${d.client || '(unknown)'}\n\nThe brief${d.notes ? ' and initial call notes' : ''}, with line numbers:\n<brief>\n${nb}\n</brief>${entTxt}\n
+  const hasText = lines.some(l => l.trim()), phases = phaseNames(d);
+  progress(hasText ? 'Reading the brief and call notes line by line…' : 'Estimating your deliverables…');
+  const ex = !hasText ? { deliverables: [], third_party_costs: [], supplied_by_client: [], out_of_scope: [] } : await callAITool(sys, `PROJECT: ${d.name || '(untitled)'}\nCLIENT: ${d.client || '(unknown)'}\n\nThe brief${d.notes ? ' and initial call notes' : ''}, with line numbers:\n<brief>\n${nb}\n</brief>${entTxt}\n
 Read every line, including tables, bullet lists, appendices and footnotes. Then record:
 - every deliverable the agency must produce — one entry per distinct format/size/channel (e.g. "3 x OOH: 48-sheet, bus shelter, digital screen" = one entry, quantity 3, spec listing the formats; but "Instagram posts" and "TikTok videos" = two entries)
 - exact quantities as written; if a list of sizes or items is given, count them
@@ -1337,34 +1398,48 @@ Where the call notes and the brief disagree, the call notes are more recent. Cit
   const rows = ent.map((e, i) => {
     const r = enteredRow(e), m = exd.filter(x => x.entered_index === i);
     if (m.length) { const x = m[0]; r.spec = r.spec || [...new Set(m.map(y => y.spec).filter(Boolean))].join(' · '); r.source = x.quote || ''; r.lines = [...new Set(m.flatMap(y => y.lines || []))]; r.verified = citeOK(lines, x.lines, x.quote); r.found = x; }
-    else r.flag = 'Not mentioned in the brief or call notes — check it’s still needed';
-    if (m.length === 1 && !m[0].quantity_assumed && +m[0].quantity > 0 && +m[0].quantity !== r.qty && (!r.presetLib || !m[0].quantity_unit || new RegExp(lib(r.libId).unit.replace(/s$/, ''), 'i').test(m[0].quantity_unit))) r.briefQty = Math.round(+m[0].quantity);
+    else if (hasText) r.flag = 'Not mentioned in the brief or call notes — check it’s still needed';
     return r;
   });
   exd.filter(x => !(Number.isInteger(x.entered_index) && x.entered_index >= 0 && x.entered_index < ent.length)).forEach(x => {
     rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, name: x.name, libId: null, qty: Math.max(1, Math.round(+x.quantity || 1)), spec: [x.spec, x.quantity_unit ? `${x.quantity} ${x.quantity_unit}` : ''].filter(Boolean).join(' · '), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: false, hours: { design: 4, copy: 0, production: 0 }, assumed: !!x.quantity_assumed, xq: x });
   });
 
-  progress('Matching to your deliverables library…');
-  const toMap = rows.map((r, i) => [r, i]).filter(([r]) => !r.presetLib);
-  const libTxt = S.library.map(x => `${x.id} | ${x.name} | unit: ${x.unit} | ${Object.entries(x.tracks).map(([k, v]) => `${k} ${v.base ? v.base + '+' : ''}${v.per}/${x.unit}`).join(', ')}`).join('\n');
+  const size0 = d.size && d.size !== 'auto' ? d.size : guessSize(+d.budget || ex.budget?.amount, rows.filter(r => r.on).length);
+  rows.forEach(r => withRoles(r, phases, size0));
+  progress('Estimating hours for each deliverable…');
+  const toMap = rows.map((r, i) => [r, i]);
+  const libTxt = S.library.map(x => `${x.name} | per ${x.unit} | ${Object.entries(x.tracks).map(([k, v]) => `${v.title || k} ${v.base ? v.base + '+' : ''}${v.per}h/${x.unit}`).join(', ')}`).join('\n');
+  const refTpl = [...new Set((d.types || []).map(id => wt(id)?.tpl).filter(Boolean))].map(id => tpl(id));
+  const refTxt = refTpl.map(t => t.phases.map(ph => ph.items.map(it => `${it.name}: ${it.lines.filter(l => (l.hours[size0] || 0) > 0).map(l => `${l.title} ${l.hours[size0]}h`).join(', ')}`).filter(x => /\d/.test(x)).join('\n')).join('\n')).join('\n');
   const extTxt = S.externals.map(x => `${x.id} | ${x.name} | ${x.group}`).join('\n');
-  const mp = await callAITool(sys, `DELIVERABLES (index | name | quantity | spec):\n${toMap.map(([r, i]) => `${i} | ${r.name} | ${r.found?.quantity ?? r.qty} ${r.found?.quantity_unit || r.xq?.quantity_unit || ''} | ${r.spec || ''}`).join('\n') || '(none to map)'}\n
-ALREADY PRICED BY THE PRODUCER: ${rows.filter(r => r.presetLib).map(r => `${r.name} ×${r.qty}`).join('; ') || '(none)'}\n
+  const TOOL_EST = { name: 'estimate_scope', description: 'Place each deliverable in a phase and estimate hours per role.', input_schema: { type: 'object', required: ['items'], properties: {
+    size: { type: 'string', enum: ['small', 'mid', 'big'] }, team_reason: S_STR,
+    items: { type: 'array', items: { type: 'object', required: ['index', 'phase', 'roles'], properties: {
+      index: { type: 'integer' }, phase: { type: 'string', enum: phases.length ? phases : ['Scope'] },
+      roles: { type: 'array', items: { type: 'object', required: ['title', 'hours'], properties: { title: { type: 'string', enum: titles() }, hours: { type: 'number' } } } },
+      note: S_STR } } },
+    costs: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, external_id: { type: ['string', 'null'] }, group: { type: 'string', enum: ['production', 'research', 'media'] } } } } } } };
+  const mp = await callAITool(sys, `You are scoping a ${size0} project for ${d.client || 'a client'}.${txtSummary(ex)}\n
+PHASES (one per type of work): ${phases.join(', ')}\n
+DELIVERABLES (index | deliverable | detail | phase if fixed by the producer):\n${toMap.map(([r, i]) => `${i} | ${r.name} | ${r.spec || ''} | ${r.phaseSet ? r.phase : ''}`).join('\n')}\n
 THIRD-PARTY COSTS (index | name):\n${(ex.third_party_costs || []).map((x, i) => `${i} | ${x.name}`).join('\n') || '(none)'}\n
-DELIVERABLE LIBRARY (id | name | unit | hours formula):\n${libTxt}\n\nEXTERNAL COST LIBRARY (id | name | group):\n${extTxt}\n
-PROJECT TYPES: ${S.templates.map(t => `${t.id} = ${t.name}`).join(', ')}\nSIZES: small, mid, big (by scale, number of deliverables, budget ${d.budget || ex.budget?.amount ? '$' + (d.budget || ex.budget.amount) : 'unknown'})\nJOB TITLES: ${titles().join(', ')}\n
-For EVERY deliverable index above, return an item. Map to the closest library_id and convert the quantity into that item's unit (e.g. "A4 brochure, 8 pages" → brochure, unit_qty 8; "banners in 6 sizes" → display, unit_qty 6). If nothing in the library fits, library_id null and estimate design_hours, copy_hours and production_hours for the whole quantity. Map each third-party cost to an external_id and group.`, TOOL_MAP, 6000);
+REFERENCE — Born's standard hours for a ${size0} project of this type:\n${refTxt || '(none)'}\n
+REFERENCE — Born's per-unit hours for made items:\n${libTxt}\n\nEXTERNAL COST LIBRARY (id | name | group):\n${extTxt}\n
+Deliverables are anything Born delivers — thinking (strategy, insights, a campaign idea, naming, a creative platform), brand work, design, UX/UI, content or production. Most are not physical items.
+For EVERY deliverable index: put it in the phase it belongs to (keep a fixed phase as given), and estimate the hours per role to deliver the whole thing as Born would scope it, using the reference hours wherever they fit. Use only these job titles: ${titles().join(', ')}. Do not include account management — it is added separately. Map each third-party cost to an external_id and group.`, TOOL_EST, 8000);
   const byIdx = {}; (mp.items || []).forEach(m => { byIdx[m.index] = m; });
   toMap.forEach(([r, i]) => {
-    const m = byIdx[i] || {}, L = lib(m.library_id);
-    if (L) { r.libId = L.id; r.auto = true; if (+m.unit_qty > 0 && (!r.entered || r.qty === 1)) r.qty = Math.max(1, Math.round(+m.unit_qty)); r.hours = libHours(L, r.qty); }
-    else if (TRACKS.some(([k]) => +m[k + '_hours'] > 0)) { r.hours = { design: +m.design_hours || 0, copy: +m.copy_hours || 0, production: +m.production_hours || 0 }; r.auto = false; }
+    const m = byIdx[i]; if (!m) return;
+    if (!r.phaseSet && phases.includes(m.phase)) r.phase = m.phase;
+    const roles = (m.roles || []).filter(x => titles().includes(x.title) && +x.hours > 0).map(x => ({ title: x.title, hours: r05(+x.hours) }));
+    if (roles.length) { r.roles = mergeRoles(roles); r.auto = true; }
+    if (m.note) r.note = m.note;
   });
 
   progress('Double-checking against the brief…');
   let ck = { missing: [], corrections: [] };
-  try {
+  if (hasText) try {
     ck = await callAITool(sys, `<brief>\n${nb}\n</brief>\n\nThe scope so far (index | name | quantity | spec | status):\n${rows.map((r, i) => `${i} | ${r.name} | ${r.qty} | ${r.spec || ''} | ${r.entered ? 'producer list' : 'suggested'}`).join('\n') || '(none)'}\n\nNoted as supplied by the client / out of scope: ${[...(ex.supplied_by_client || []), ...(ex.out_of_scope || [])].map(x => x.item).join('; ') || '(nothing)'}\n
 Re-read the text carefully. Report any deliverable that is missing from the scope, any quantity that conflicts with the text, and anything listed that should not be (client-supplied, excluded, or just background). If it is all correct, return empty arrays.`, TOOL_CHECK, 4000, readModel);
   } catch (e) { /* the check is a bonus — never block on it */ }
@@ -1375,10 +1450,11 @@ Re-read the text carefully. Report any deliverable that is missing from the scop
   });
   (ck.missing || []).forEach(x => {
     if (!x?.name || rows.some(r => normTxt(r.name) === normTxt(x.name))) return;
+    if (!hasText) return;
     const top = detect(x.name + ' ' + (x.spec || ''))[0], L = top && lib(top.id), qty = Math.max(1, Math.round(+x.quantity || 1));
     rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, name: x.name, libId: L ? L.id : null, qty, spec: x.spec || '', source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: !!L, hours: L ? libHours(L, qty) : { design: 4, copy: 0, production: 0 }, flag: 'Found by the double-check' });
   });
-  rows.forEach(r => { delete r.found; delete r.xq; });
+  rows.forEach(r => { delete r.found; delete r.xq; withRoles(r, phases, size0); });
 
   const costMap = {}; (mp.costs || []).forEach(c => { costMap[c.index] = c; });
   const ext = (ex.third_party_costs || []).filter(x => x?.name).map((x, i) => {
@@ -1386,11 +1462,10 @@ Re-read the text carefully. Report any deliverable that is missing from the scop
     return extRow(L || { name: x.name, group: m.group || (/media|spend|buy/i.test(x.name) ? 'media' : 'production'), cost: 0, markup: S.settings.markup }, { name: x.name, group: m.group || L?.group || 'production', cost: isNum(x.amount) ? +x.amount : (L?.cost || 0), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote) });
   });
   const txt = contextText(d), sg = signals(txt);
-  const type = d.type || (S.templates.find(t => t.id === mp.project_type) ? mp.project_type : guessType(txt));
+  const type = wt((d.types || [])[0])?.tpl || guessType(txt);
   const budget = +d.budget || ex.budget?.amount || sg.budget;
-  const size = d.size && d.size !== 'auto' ? d.size : ['small', 'mid', 'big'].includes(mp.size) ? mp.size : guessSize(budget, rows.filter(r => r.on).length);
-  let team = (mp.team || []).map(t => personFor(t)?.id).filter(Boolean); const am = personFor(S.settings.amTitle)?.id; if (am) team.unshift(am);
-  team = [...new Set([...(team.length > 1 ? team : []), ...suggestTeam(type, size, rows)])];
+  const size = d.size && d.size !== 'auto' ? d.size : ['small', 'mid', 'big'].includes(mp.size) ? mp.size : size0;
+  const team = suggestTeam(type, size, rows);
   const weeks = +d.weeks || +ex.timing?.weeks || sg.weeks || tpl(type).weeks[size];
   const notes = [
     ...(ex.supplied_by_client || []).map(x => `Client supplies: ${x.item}`),
@@ -1399,7 +1474,7 @@ Re-read the text carefully. Report any deliverable that is missing from the scop
     ...rows.filter(r => r.assumed && r.on).map(r => `Quantity assumed for “${r.name}” (${r.qty}) — not stated in the brief`),
     ...(ex.open_questions || []),
   ];
-  return { type, size, weeks, weeksSource: +d.weeks ? 'Set by you' : ex.timing?.weeks ? `From brief: “${ex.timing.text || ''}”` : sg.weeks ? 'From brief' : 'Not stated — template default', budget, rows, ext, team, teamReason: mp.team_reason || '', assumptions: notes, ai: true, summary: ex.summary || '', title: ex.project_title || '', lines, fromList: !!ent.length,
+  return { type, size, types: [...(d.types || [])], phases, weeks, weeksSource: +d.weeks ? 'Set by you' : ex.timing?.weeks ? `From brief: “${ex.timing.text || ''}”` : sg.weeks ? 'From brief' : 'Not stated — template default', budget, rows, ext, team, teamReason: mp.team_reason || '', assumptions: notes, ai: true, summary: ex.summary || '', title: ex.project_title || '', lines, fromList: !!ent.length,
     excluded: [...(ex.supplied_by_client || []).map(x => ({ ...x, why: 'Client supplies' })), ...(ex.out_of_scope || []).map(x => ({ ...x, why: 'Out of scope' }))],
     reader: { mode: 'ai', model: readModel, passes: 3, checked: (ck.missing || []).length + (ck.corrections || []).length } };
 }
@@ -1409,6 +1484,7 @@ const intLine = (title, hours, team) => ({ id: uid(), type: 'int', personId: per
 const extLine = x => ({ id: uid(), type: 'ext', supplier: x.supplier || '', cost: +x.cost || 0, markup: +x.markup || 0, price: null });
 const newPhase = (name, i, extra = {}) => ({ id: uid(), name, color: PHASE_DOTS[i % PHASE_DOTS.length], desc: '', override: '', items: [], v: 0, ...extra });
 function deliverableItems(r, team, factor = 1) {
+  if (r.roles) { const lines = r.roles.filter(x => +x.hours > 0).map(x => intLine(x.title, +x.hours * (r.auto ? factor : 1), team)); return lines.length ? [{ id: uid(), libId: r.libId || null, kind: 'core', name: r.name, qty: 1, spec: r.spec || '', lines }] : []; }
   const d = lib(r.libId), out = [];
   const lh = d && learnedHours(d.id); let blend = 1;
   if (lh) { const model = TRACKS.reduce((a, [k]) => a + (r.hours[k] || 0), 0); if (model) blend = (0.5 * model + 0.5 * lh.avg * Math.max(1, r.qty)) / model; }
@@ -1442,6 +1518,20 @@ function buildScope(d) {
   const rv = d.review, t = tpl(rv.type), size = rv.size, team = rv.team;
   const factor = S.settings.calibrate && d.applyCal !== false ? (rv.calib?.factor || 1) : 1;
   const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: rv.assumptions };
+  if (rv.phases?.length) {
+    s.types = rv.types || [];
+    const list = rv.phases.map((n, k) => newPhase(n, k)), byName = n => list.find(p => p.name === n) || list[0];
+    rv.rows.filter(r => r.on).forEach(r => deliverableItems(r, team, factor).forEach(it => byName(r.phase).items.push(it)));
+    const media = newPhase(t.mediaPhase || 'Media Buy', list.length, { media: true });
+    rv.ext.filter(x => x.on).forEach(x => {
+      const it = { id: uid(), libId: null, extId: x.extId, kind: 'ext', name: x.name, qty: 1, lines: [extLine(x)] };
+      if (x.group === 'media') media.items.push(it); else if (x.group === 'research') list[0].items.push(it); else (list.find(p => /production/i.test(p.name)) || list[list.length - 1]).items.push(it);
+    });
+    s.phases = list.filter(p => p.items.length); if (media.items.length) s.phases.push(media); if (!s.phases.length) s.phases.push(list[0]);
+    s.phases.forEach((p, k) => p.color = PHASE_DOTS[k % PHASE_DOTS.length]);
+    addAM(s); s.phases.forEach(p => p.desc = genPhaseDesc(s, p)); s.overview = genOverview(s);
+    return s;
+  }
   let i = 0; const off = new Set(d.phOff || []);
   for (const ph of t.phases) {
     if (off.has(ph.name)) continue;
@@ -1716,22 +1806,22 @@ function phaseList(d, type) {
   return [...std.map(n => ({ name: n, on: !off.has(n) })), ...(d.phCustom || []).map(n => ({ name: n, on: true, custom: true }))];
 }
 function draftDefaults(d) {
-  return Object.assign(d, { notes: d.notes || '', dels: d.dels || [], phOff: d.phOff || [], phCustom: d.phCustom || [], type: d.type || S.templates[0].id, size: d.size || 'auto', weeks: d.weeks || '', budget: d.budget || '' });
+  if (!d.types) d.types = d.type === 'branding' ? ['branding'] : d.type === 'other' ? ['design'] : ['campaign'];
+  if (d.delText == null) d.delText = (d.dels || []).map(x => x.name).filter(Boolean).join('\n');
+  return Object.assign(d, { notes: d.notes || '', phCustom: d.phCustom || [], size: d.size || 'auto', weeks: d.weeks || '', budget: d.budget || '' });
+}
+function delPreview(d) {
+  const ph = phaseNames(d), list = parseDelText(d.delText, ph);
+  if (!list.length) return '<p class="hint">Each line becomes a deliverable. Put a phase name on its own line (e.g. “Branding”) to group what follows — otherwise each one is placed in the best-fitting phase.</p>';
+  const g = {}; list.forEach(x => { const p = x.phase || guessPhase(x.name, ph); (g[p] = g[p] || []).push(x); });
+  return `<div class="dp">${Object.entries(g).map(([p, xs]) => `<div class="dp-g"><div class="dp-h">${esc(p)}${!ph.includes(p) && WORK_TYPES.some(w => w.name === p) ? ' <span class="faint">(added)</span>' : ''}<span class="faint num">${xs.length}</span></div>${xs.map(x => `<div class="dp-i">${esc(x.name)}</div>`).join('')}</div>`).join('')}</div><p class="hint" style="margin-top:6px">${list.length} deliverable${list.length > 1 ? 's' : ''}. You can move anything between phases on the next step.</p>`;
 }
 function vNew() {
   const d = draftDefaults(window._draft || (window._draft = { name: '', client: '', brief: '' }));
   if (d.review) return vReview(d);
-  const ph = phaseList(d), quick = S.library.filter(L => !d.dels.some(x => x.libId === L.id)).slice(0, 12);
-  const del = x => { const L = lib(x.libId); return `<div class="dl-row">
-      <input class="in dl-name" list="libList" data-del="${x.id}" data-k="name" value="${esc(x.name)}" placeholder="Deliverable, e.g. A4 brochure">
-      <div class="stepper-n"><button class="mini" data-act="dqty" data-id="${x.id}" data-d="-1">−</button><input class="num dl-q" data-del="${x.id}" data-k="qty" value="${x.qty}"><button class="mini" data-act="dqty" data-id="${x.id}" data-d="1">+</button></div>
-      <span class="dl-u faint">${L ? esc(unitLabel(L.unit, x.qty)) : 'each'}</span>
-      <input class="in dl-spec" data-del="${x.id}" data-k="spec" value="${esc(x.spec || '')}" placeholder="Spec / notes (sizes, formats…)">
-      <span class="dl-m" title="${L ? 'Priced from the library: ' + esc(L.name) : 'Not in the library — matched when you continue'}">${L ? '<i class="fa-solid fa-link"></i>' : ''}</span>
-      <button class="ib del" data-act="ddel" data-id="${x.id}" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>`; };
   return [`<h1 style="font-size:19px">New estimate</h1><span class="grow"></span>${stepper('brief')}<span class="grow"></span><span style="width:120px"></span>`,
   `<div class="nb-wrap"><div class="nb">
-      <h2>Set up the scope</h2><p class="muted">Add the phases and deliverables you've agreed. Call notes and the brief add context — the AI checks them against your list and suggests anything missing.</p>
+      <h2>Set up the scope</h2><p class="muted">Pick the types of work, paste the deliverables you've agreed, and add any call notes or brief. The AI estimates the hours and checks your list against the brief.</p>
 
       <section class="nb-sec"><div class="nb-h"><span class="nb-n">1</span><h3>Project</h3></div>
         <div class="row" style="gap:12px;flex-wrap:wrap">
@@ -1739,23 +1829,21 @@ function vNew() {
           <label class="field grow"><span>Client</span><input class="in" list="clientList" data-draft="client" value="${esc(d.client)}" placeholder="Choose or type a new client"><datalist id="clientList">${S.clients.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist><span class="hint" id="clientHint" style="text-transform:none;letter-spacing:0;font-weight:400">${clientHint(d.client)}</span></label>
         </div>
         <div class="row" style="gap:18px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">
-          <div><div class="lbl">Type</div>${seg('dtype', d.type, S.templates.map(x => [x.id, x.name]))}</div>
           <div><div class="lbl">Size</div>${seg('dsize', d.size, [['auto', 'Auto'], ...SIZES])}</div>
           <label class="field" style="width:110px"><span>Weeks</span><input class="in num" type="number" min="1" data-draft="weeks" value="${esc(d.weeks)}" placeholder="Auto"></label>
           <label class="field" style="width:150px"><span>Budget ex GST</span><input class="in num" type="number" step="1000" data-draft="budget" value="${esc(d.budget)}" placeholder="Optional"></label>
         </div>
       </section>
 
-      <section class="nb-sec"><div class="nb-h"><span class="nb-n">2</span><h3>Phases</h3><span class="hint">Tap to include or leave out</span></div>
-        <div class="ph-chips">${ph.map(x => `<button class="phc ${x.on ? 'on' : ''}" data-act="${x.custom ? 'dphdel' : 'dph'}" data-n="${esc(x.name)}">${x.on ? '<i class="fa-solid fa-check"></i>' : ''}${esc(x.name)}${x.custom ? ' <i class="fa-solid fa-xmark" style="margin-left:4px"></i>' : ''}</button>`).join('')}
-          <span class="ph-add"><input class="in" id="phNew" placeholder="Add a phase"><button class="btn sm" data-act="dphadd"><i class="fa-solid fa-plus"></i></button></span></div>
-        <p class="hint" style="margin-top:8px">Design work goes into ${esc(tpl(d.type).designPhase)}, production into ${esc(tpl(d.type).productionPhase)}. Phases with nothing in them are left off.</p>
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">2</span><h3>Type of work</h3><span class="hint">Pick all that apply — each one becomes a phase</span></div>
+        <div class="ph-chips">${WORK_TYPES.map(w => `<button class="phc ${d.types.includes(w.id) ? 'on' : ''}" data-act="dwt" data-id="${w.id}">${d.types.includes(w.id) ? '<i class="fa-solid fa-check"></i>' : ''}${esc(w.name)}</button>`).join('')}
+          ${d.phCustom.map(n => `<button class="phc on" data-act="dphdel" data-n="${esc(n)}"><i class="fa-solid fa-check"></i>${esc(n)} <i class="fa-solid fa-xmark" style="margin-left:4px"></i></button>`).join('')}
+          <span class="ph-add"><input class="in" id="phNew" placeholder="Other phase"><button class="btn sm" data-act="dphadd"><i class="fa-solid fa-plus"></i></button></span></div>
       </section>
 
-      <section class="nb-sec"><div class="nb-h"><span class="nb-n">3</span><h3>Deliverables</h3><span class="hint">${d.dels.length ? d.dels.length + ' added' : 'What you’re making'}</span><span class="grow"></span><button class="btn sm" data-act="dadd"><i class="fa-solid fa-plus"></i>Add deliverable</button></div>
-        <div class="dl-list">${d.dels.map(del).join('') || '<p class="hint" style="padding:6px 2px">Add each deliverable with its quantity. Pick from the library to price it straight away, or type anything — it’s matched when you continue.</p>'}</div>
-        <datalist id="libList">${S.library.map(L => `<option value="${esc(L.name)}">`).join('')}</datalist>
-        ${quick.length ? `<div class="quick"><span class="lbl">Quick add</span>${quick.map(L => `<button class="sugg" data-act="dquick" data-id="${L.id}"><i class="fa-solid fa-plus"></i>${esc(L.name)}</button>`).join('')}</div>` : ''}
+      <section class="nb-sec"><div class="nb-h"><span class="nb-n">3</span><h3>Deliverables</h3><span class="hint">Paste or type — one per line</span></div>
+        <div class="del-wrap"><textarea class="in del-txt" data-draft="delText" placeholder="${esc('Branding\nBrand strategy & positioning\nLogo and visual identity\nBrand guidelines\n\nCampaign\nCampaign idea — 3 routes\nLaunch social content (10 posts)\n\nProduction\nPhoto shoot art direction')}">${esc(d.delText)}</textarea>
+          <div class="del-prev" id="delprev">${delPreview(d)}</div></div>
       </section>
 
       <section class="nb-sec"><div class="nb-h"><span class="nb-n">4</span><h3>Initial call notes</h3><span class="hint">Optional</span></div>
@@ -1774,7 +1862,7 @@ function vNew() {
 function liveChips() {
   const el = $('#livechips'); if (!el) return;
   const dr = window._draft, b = contextText(dr || {}); if (!b || b.length < 20) { el.innerHTML = '<p class="hint">Deliverables, budget and timing appear here as you type.</p>'; return; }
-  const have = new Set((dr.dels || []).map(x => x.libId)), d = detect(b), x = detectExt(b), sg = signals(b);
+  const have = new Set(detect(dr.delText || '').map(m => m.id)), d = detect(b), x = detectExt(b), sg = signals(b);
   el.innerHTML = `<div class="tags col">${d.map(m => have.has(m.id) ? `<span class="tag"><i class="fa-solid fa-check"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span>` : `<button class="sugg" data-act="dquick" data-id="${m.id}" data-q="${m.qty}" title="Add to deliverables"><i class="fa-solid fa-plus"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</button>`).join('')}${x.map(m => `<span class="tag"><i class="fa-solid fa-arrow-up-right-from-square"></i>${esc(extLib(m.id).name)}</span>`).join('')}${sg.budget ? `<span class="tag"><i class="fa-solid fa-dollar-sign"></i>${money(sg.budget)}</span>` : ''}${sg.weeks ? `<span class="tag"><i class="fa-regular fa-clock"></i>${sg.weeks} weeks</span>` : ''}${!d.length && !x.length ? '<span class="hint">Nothing yet</span>' : ''}</div>${d.some(m => !have.has(m.id)) ? '<p class="hint" style="margin-top:8px">Tap to add to your list. The AI does a fuller read when you continue.</p>' : ''}`;
 }
 function highlightBrief(brief, rows) {
@@ -1816,7 +1904,7 @@ function stepper(active) {
 }
 
 /* ---- step 2: confirm the scope ---- */
-const rvHours = r => TRACKS.reduce((a, [k]) => a + (+r.hours[k] || 0), 0);
+const rvHours = r => r.roles ? r.roles.reduce((a, x) => a + (+x.hours || 0), 0) : TRACKS.reduce((a, [k]) => a + (+r.hours[k] || 0), 0);
 function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
 function rvFooterHTML(d) {
   const e = rvEstimate(d), b = d.review.budget;
@@ -1836,12 +1924,16 @@ function vReview(d) {
         <div class="rv-main"><input class="rv-name" data-rvrow="${r.id}" data-k="name" value="${esc(r.name)}">
           <div class="rv-src ${r.source && !r.verified ? 'bad' : ''}">${r.spec ? `<span>${esc(r.spec)}</span>` : ''}${r.source || !r.entered ? '' : '<span><i class="fa-solid fa-user-pen"></i> Your list</span>'}${r.source ? `<span class="q" ${r.lines?.length ? `data-act="rvline" data-l="${r.lines[0]}"` : ''}>${r.verified ? '<i class="fa-solid fa-quote-left"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>Not found in brief: '}${esc(r.source)}${r.lines?.length ? ` <b class="lref">L${r.lines.join(', L')}</b>` : ''}</span>` : r.entered ? '' : '<span>Added manually</span>'}</div>
           ${r.briefQty && r.briefQty !== r.qty ? `<div class="rv-flag"><i class="fa-solid fa-scale-unbalanced"></i>You have ${r.qty}, the brief says ${r.briefQty} <button class="linkbtn" data-act="rvuseq" data-id="${r.id}">Use ${r.briefQty}</button></div>` : ''}          ${r.flag ? `<div class="rv-flag"><i class="fa-solid fa-magnifying-glass"></i>${esc(r.flag)}</div>` : ''}${r.assumed ? '<div class="rv-flag"><i class="fa-regular fa-circle-question"></i>Quantity not stated in the brief — please confirm</div>' : ''}</div>
-        <div class="stepper-n"><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="-1">−</button><b class="num">${r.qty}</b><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="1">+</button><span class="faint">${esc(unitLabel(u, r.qty))}</span></div>
-        <span class="hchip num" title="${TRACKS.map(([k, l]) => `${l} ${r.hours[k] || 0}h`).join(' · ')}">${hrs(rvHours(r))}</span>
+        ${r.roles ? `<select class="mini-sel" data-rvrow="${r.id}" data-k="phase" title="Phase">${(rv.phases || []).map(n => `<option ${n === r.phase ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<div class="stepper-n"><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="-1">−</button><b class="num">${r.qty}</b><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="1">+</button><span class="faint">${esc(unitLabel(u, r.qty))}</span></div>`}
+        <span class="hchip num" title="${r.roles ? r.roles.map(x => `${x.title} ${x.hours}h`).join(' · ') : TRACKS.map(([k, l]) => `${l} ${r.hours[k] || 0}h`).join(' · ')}">${hrs(rvHours(r))}</span>
         <button class="ib" data-act="rvopen" data-id="${r.id}" title="Adjust hours & match"><i class="fa-solid fa-sliders"></i></button>
         <button class="ib del" data-act="rvdelrow" data-id="${r.id}" title="Remove"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      ${open ? `<div class="rv-detail">
+      ${open && r.roles ? `<div class="rv-detail roles">
+        ${r.roles.map((x, i) => `<div class="role-row"><select class="in" data-rvrole="${r.id}" data-i="${i}" data-k="title">${titles().map(t => `<option ${t === x.title ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><input class="in num" type="number" step="0.5" min="0" data-rvrole="${r.id}" data-i="${i}" data-k="hours" value="${x.hours}"><span class="faint">h</span><button class="ib del" data-act="rvroledel" data-id="${r.id}" data-i="${i}"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}
+        <div class="row" style="gap:10px;width:100%"><button class="btn sm" data-act="rvroleadd" data-id="${r.id}"><i class="fa-solid fa-plus"></i>Add role</button><input class="in grow" data-rvrow="${r.id}" data-k="spec" value="${esc(r.spec || '')}" placeholder="Detail / notes"></div>
+        ${r.note ? `<p class="hint" style="width:100%">${esc(r.note)}</p>` : ''}
+      </div>` : open ? `<div class="rv-detail">
         <label class="field"><span>Priced as</span><select class="in" data-rvrow="${r.id}" data-k="libId">${libOpts(r.libId)}</select></label>
         ${TRACKS.map(([k, l]) => `<label class="field" style="width:96px"><span>${l} h</span><input class="in num" type="number" step="0.5" min="0" data-rvrow="${r.id}" data-k="h_${k}" value="${r.hours[k] || 0}"></label>`).join('')}
         <label class="field grow"><span>Spec / notes</span><input class="in" data-rvrow="${r.id}" data-k="spec" value="${esc(r.spec)}"></label>
@@ -1855,15 +1947,15 @@ function vReview(d) {
 
     <section class="rv-sec"><div class="rv-h"><h3>Project</h3></div>
       <div class="setup">
-        <div><div class="lbl">Type</div>${seg('rvtype', rv.type, S.templates.map(x => [x.id, x.name]))}</div>
+        ${rv.phases ? `<div style="flex:1 1 100%"><div class="lbl">Phases</div><div class="ph-chips">${WORK_TYPES.map(w => `<button class="phc ${rv.types.includes(w.id) ? 'on' : ''}" data-act="rvwt" data-id="${w.id}">${rv.types.includes(w.id) ? '<i class="fa-solid fa-check"></i>' : ''}${esc(w.name)}</button>`).join('')}${rv.phases.filter(n => !WORK_TYPES.some(w => w.name === n)).map(n => `<span class="phc on"><i class="fa-solid fa-check"></i>${esc(n)}</span>`).join('')}</div></div>` : `<div><div class="lbl">Type</div>${seg('rvtype', rv.type, S.templates.map(x => [x.id, x.name]))}</div>`}
         <div><div class="lbl">Size</div>${seg('rvsize', rv.size, SIZES)}</div>
         <div><div class="lbl">Timeline</div><div class="stepper-n big"><button class="mini" data-act="rvweeks" data-d="-1">−</button><b class="num">${rv.weeks}</b><button class="mini" data-act="rvweeks" data-d="1">+</button><span class="faint">weeks</span></div></div>
       </div>
-      <p class="hint" style="margin-top:10px"><i class="fa-regular fa-clock"></i> ${esc(rv.weeksSource || '')} · Phases: ${phaseList(d, rv.type).filter(x => x.on).map(x => esc(x.name)).join(', ')}. Account management (${S.settings.amPct}% of fees)${+S.settings.wipHours ? ` and ${S.settings.wipHours}h weekly WIP` : ''} added to every phase${+S.settings.contingency ? `, plus a ${S.settings.contingency}% contingency on the total` : ''}.</p>
+      <p class="hint" style="margin-top:10px"><i class="fa-regular fa-clock"></i> ${esc(rv.weeksSource || '')} · Account management (${S.settings.amPct}% of fees)${+S.settings.wipHours ? ` and ${S.settings.wipHours}h weekly WIP` : ''} added to every phase${+S.settings.contingency ? `, plus a ${S.settings.contingency}% contingency on the total` : ''}.</p>
     </section>
 
     <section class="rv-sec"><div class="rv-h"><h3>Deliverables</h3><span class="hint">${on.filter(r => r.on).length} included${unverified ? ` · <span style="color:var(--danger)">${unverified} to check</span>` : ''}</span><span class="grow"></span><button class="btn sm" data-act="rvaddrow"><i class="fa-solid fa-plus"></i>Add deliverable</button></div>
-      <div class="rv-list">${on.map(row).join('') || '<p class="hint" style="padding:14px">No deliverables found — add them here.</p>'}</div>
+      ${rv.phases ? rv.phases.map(n => { const rs = on.filter(r => r.phase === n); return `<div class="rv-phase"><div class="rv-ph-h"><b>${esc(n)}</b><span class="faint num">${hrs(rs.filter(r => r.on).reduce((a, r) => a + rvHours(r), 0))}</span><span class="grow"></span><button class="linkbtn" data-act="rvaddrow" data-ph="${esc(n)}">+ Add to ${esc(n)}</button></div><div class="rv-list">${rs.map(row).join('') || '<p class="hint" style="padding:12px 14px">Nothing in this phase yet — it’s left off unless you add something.</p>'}</div></div>`; }).join('') : `<div class="rv-list">${on.map(row).join('') || '<p class="hint" style="padding:14px">No deliverables found — add them here.</p>'}</div>`}
       ${(rv.excluded || []).length ? `<div class="rv-excl"><div class="lbl">Not included</div>${rv.excluded.map(x => `<span class="tag" title="${esc(x.quote || '')}"><i class="fa-solid fa-ban"></i>${esc(x.why)}: ${esc(x.item)}</span>`).join('')}</div>` : ''}
       ${missed.length ? `<div class="rv-missed"><div class="lbl">${rv.fromList ? 'In the brief but not on your list — add?' : 'Also mentioned in the brief'}</div>${missed.map(r => `<button class="sugg" data-act="rvinclude" data-id="${r.id}" title="${esc(r.source)}"><i class="fa-solid fa-plus"></i>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</button>`).join('')}</div>` : ''}
     </section>
@@ -1893,8 +1985,8 @@ function vReview(d) {
 const rvOpen = new Set();
 function readerBanner(rv) {
   const r = rv.reader || {};
-  if (r.mode === 'manual') return `<div class="reader ok"><i class="fa-solid fa-list-check"></i>Built from your deliverables list. Add a brief or call notes on the first step if you want them checked.</div>`;
-  if (r.mode === 'ai') return `<div class="reader ok"><i class="fa-solid fa-wand-magic-sparkles"></i>${rv.fromList ? 'Your list, checked against the brief and call notes by AI' : 'Read by AI in 3 passes — extract, match, double-check'}${r.checked ? ` · the double-check flagged ${r.checked} item${r.checked > 1 ? 's' : ''}` : ''}<span class="grow"></span><button class="btn sm" data-act="readbrief">Read again</button></div>`;
+  if (r.mode === 'manual') return `<div class="reader warn"><i class="fa-solid fa-list-check"></i>Hours are rough estimates from keywords. Turn on AI reading for proper estimates.<span class="grow"></span><button class="btn sm" data-act="aion">Use AI</button></div>`;
+  if (r.mode === 'ai') return `<div class="reader ok"><i class="fa-solid fa-wand-magic-sparkles"></i>${rv.fromList ? (rv.lines?.some(l => l) ? 'Your list, estimated and checked against the brief and call notes by AI' : 'Your list, estimated by AI') : 'Read by AI in 3 passes — extract, match, double-check'}${r.checked ? ` · the double-check flagged ${r.checked} item${r.checked > 1 ? 's' : ''}` : ''}<span class="grow"></span><button class="btn sm" data-act="readbrief">Read again</button></div>`;
   if (r.aiOff) return `<div class="reader warn"><i class="fa-solid fa-magnifying-glass"></i>Read with the basic keyword scanner, so quantities and details may be missed. Turn on <b>AI reading</b> for a proper read.<span class="grow"></span><button class="btn sm" data-act="aion">Use AI</button></div>`;
   return `<div class="reader bad"><i class="fa-solid fa-triangle-exclamation"></i><span>AI couldn't read this brief${r.error ? ` — <b>${esc(r.error)}</b>` : ''}. Showing the basic keyword scan instead, which is far less accurate.</span><span class="grow"></span><button class="btn sm" data-act="readbrief">Try AI again</button></div>`;
 }
@@ -2776,13 +2868,16 @@ function exportPDF() {
 
 /* ---------------- actions ---------------- */
 async function readBrief() {
-  const d = window._draft, ent = entered(d), txt = contextText(d);
+  const d = window._draft;
+  parseDelText(d.delText, []).forEach(x => { const w = WORK_TYPES.find(y => y.name === x.phase); if (w && !d.types.includes(w.id)) d.types.push(w.id); });
+  const ent = entered(d), txt = contextText(d);
+  if (!phaseNames(d).length) return toast('Pick at least one type of work');
   if (!ent.length && txt.length < 15) return toast('Add your deliverables, call notes or a brief');
-  const canRead = txt.length >= 15;
-  const done = loader(canRead ? (S.settings.ai ? 'Reading the brief…' : 'Scanning the brief…') : 'Setting up…');
+  const done = loader(S.settings.ai ? (txt.length >= 15 ? 'Reading the brief…' : 'Estimating…') : 'Setting up…');
   let rv = null, err = '';
-  if (S.settings.ai && canRead) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
-  if (!rv) rv = manualReview(d, canRead ? { mode: 'local', error: err, aiOff: !S.settings.ai } : { mode: 'manual' });
+  if (S.settings.ai) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
+  if (!rv) rv = manualReview(d, S.settings.ai ? { mode: 'local', error: err } : txt.length >= 15 ? { mode: 'local', aiOff: true } : { mode: 'manual' });
+  rv.rows.forEach(r => withRoles(r, rv.phases, rv.size)); rv.team = [...new Set([...(rv.team || []), ...suggestTeam(rv.type, rv.size, rv.rows)])];
   rv.calib = calibrate(txt); d.review = rv; if (!d.name && rv.title) d.name = rv.title;
   done(); render(); window.scrollTo(0, 0);
 }
@@ -2813,10 +2908,11 @@ const ACT = {
   rvopen: a => { const id = a.dataset.id; rvOpen.has(id) ? rvOpen.delete(id) : rvOpen.add(id); render(); },
   rvuseq: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.qty = r.briefQty; if (r.auto && r.libId) r.hours = libHours(lib(r.libId), r.qty); render(); },
   rvweeks: a => { const rv = window._draft.review; rv.weeks = Math.max(1, rv.weeks + +a.dataset.d); rv.weeksSource = 'Set by you'; render(); },
-  rvinclude: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.on = true; r.missed = false; render(); },
+  rvinclude: a => { const rv = window._draft.review, r = rv.rows.find(x => x.id === a.dataset.id); r.on = true; r.missed = false; if (rv.phases) withRoles(r, rv.phases, rv.size); render(); },
   send: () => sendModal(),
   dadd: () => { window._draft.dels.push({ id: uid(), name: '', libId: null, qty: 1, spec: '' }); render(); const n = [...document.querySelectorAll('.dl-name')].pop(); n?.focus(); },
-  dquick: a => { const L = lib(a.dataset.id); window._draft.dels.push({ id: uid(), name: L.name, libId: L.id, qty: Math.max(1, +a.dataset.q || 1), spec: '' }); render(); },
+  dquick: a => { const L = lib(a.dataset.id), d = window._draft, q = +a.dataset.q || 1; d.delText = (d.delText ? d.delText.replace(/\s*$/, '') + '\n' : '') + L.name + (q > 1 ? ' x' + q : ''); render(); },
+  dwt: a => { const d = window._draft, id = a.dataset.id; d.types = d.types.includes(id) ? d.types.filter(x => x !== id) : [...d.types, id].sort((x, y) => WORK_TYPES.findIndex(q => q.id === x) - WORK_TYPES.findIndex(q => q.id === y)); render(); },
   ddel: a => { const d = window._draft; d.dels = d.dels.filter(x => x.id !== a.dataset.id); render(); },
   dqty: a => { const x = window._draft.dels.find(y => y.id === a.dataset.id); x.qty = Math.max(1, (+x.qty || 1) + +a.dataset.d); render(); },
   dph: a => { const d = window._draft, n = a.dataset.n; d.phOff = d.phOff.includes(n) ? d.phOff.filter(x => x !== n) : [...d.phOff, n]; render(); },
@@ -2860,7 +2956,13 @@ const ACT = {
   readbrief: readBrief,
   rvback: () => { window._draft.review = null; render(); },
   build: buildFromDraft,
-  rvaddrow: () => { window._draft.review.rows.push({ id: uid(), on: true, name: 'New deliverable', libId: null, qty: 1, spec: '', source: '', verified: true, auto: false, hours: { design: 2, copy: 0, production: 0 } }); render(); },
+  rvaddrow: a => { const rv = window._draft.review; rv.rows.push({ id: uid(), on: true, name: 'New deliverable', libId: null, qty: 1, spec: '', source: '', verified: true, auto: false, hours: { design: 2, copy: 0, production: 0 }, ...(rv.phases ? { phase: a?.dataset?.ph || rv.phases[0], phaseSet: true, roles: [{ title: T.DES, hours: 4 }] } : {}) }); render(); setTimeout(() => { const n = [...document.querySelectorAll('.rv-name')].find(x => x.value === 'New deliverable'); n?.select(); }, 30); },
+  rvroleadd: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.roles.push({ title: T.DES, hours: 2 }); r.auto = false; render(); },
+  rvroledel: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.roles.splice(+a.dataset.i, 1); r.auto = false; render(); },
+  rvwt: a => { const rv = window._draft.review, w = wt(a.dataset.id), has = rv.types.includes(w.id);
+    if (has) { if (rv.phases.length < 2) return toast('Keep at least one phase'); rv.types = rv.types.filter(x => x !== w.id); rv.phases = rv.phases.filter(n => n !== w.name); rv.rows.forEach(r => { if (r.phase === w.name) r.phase = guessPhase(r.name, rv.phases); }); }
+    else { rv.types.push(w.id); rv.types.sort((x, y) => WORK_TYPES.findIndex(q => q.id === x) - WORK_TYPES.findIndex(q => q.id === y)); const cust = rv.phases.filter(n => !WORK_TYPES.some(q => q.name === n)); rv.phases = [...rv.types.map(x => wt(x).name), ...cust]; }
+    rv.type = wt(rv.types[0])?.tpl || rv.type; render(); },
   rvdelrow: a => { const rv = window._draft.review; rv.rows = rv.rows.filter(r => r.id !== a.dataset.id); render(); },
   rvaddext: () => { window._draft.review.ext.push(extRow({ name: 'External cost', group: 'production', cost: 0, markup: S.settings.markup })); render(); },
   rvdelext: a => { const rv = window._draft.review; rv.ext = rv.ext.filter(r => r.id !== a.dataset.id); render(); },
@@ -3001,9 +3103,11 @@ function setReview(el) {
     if (k === 'on') { r.on = el.checked; return render(); }
     if (k.startsWith('h_')) { r.hours[k.slice(2)] = +el.value || 0; r.auto = false; const hc = el.closest('.rv-it')?.querySelector('.hchip'); if (hc) hc.textContent = hrs(rvHours(r)); return rvFooterUpdate(); }
     if (k === 'qty') { r.qty = Math.max(1, +el.value || 1); if (r.auto && r.libId) { r.hours = libHours(lib(r.libId), r.qty); render(); } return; }
+    if (k === 'phase') { r.phase = el.value; r.phaseSet = true; return render(); }
     if (k === 'libId') { r.libId = el.value || null; if (r.libId) { r.auto = true; r.hours = libHours(lib(r.libId), r.qty); } return render(); }
     r[k] = el.value; return;
   }
+  if (d.rvrole) { const r = rv.rows.find(x => x.id === d.rvrole), x = r.roles[+d.i]; if (d.k === 'hours') x.hours = Math.max(0, +el.value || 0); else x.title = el.value; r.auto = false; const hc = el.closest('.rv-it')?.querySelector('.hchip'); if (hc) hc.textContent = hrs(rvHours(r)); return rvFooterUpdate(); }
   if (d.rvext) { const x = rv.ext.find(y => y.id === d.rvext), k = d.k; if (k === 'on') { x.on = el.checked; return render(); } x[k] = ['cost', 'markup'].includes(k) ? +el.value || 0 : el.value; rvFooterUpdate(); }
 }
 document.addEventListener('input', e => {
@@ -3012,6 +3116,7 @@ document.addEventListener('input', e => {
   if (el.hasAttribute('data-auto')) autosize(el);
   if (el.dataset.draft === 'client') { const h = $('#clientHint'); if (h) h.innerHTML = clientHint(el.value); }
   if (el.dataset.del) { const x = window._draft.dels.find(y => y.id === el.dataset.del), k = el.dataset.k; if (k === 'qty') x.qty = Math.max(1, Math.round(+el.value || 1)); else x[k] = el.value; if (k === 'name') { const L = S.library.find(y => normTxt(y.name) === normTxt(el.value)); x.libId = L ? L.id : null; } }
+  if (el.dataset.draft === 'delText') { window._draft.delText = el.value; clearTimeout(window._dp); window._dp = setTimeout(() => { const p = $('#delprev'); if (p) p.innerHTML = delPreview(window._draft); liveChips(); }, 250); }
   if (el.dataset.draft) { window._draft[el.dataset.draft] = el.value; if (el.dataset.draft === 'brief' || el.dataset.draft === 'notes') { clearTimeout(window._lc); window._lc = setTimeout(liveChips, 300); } }
   if (el.dataset.rvrow && el.type !== 'checkbox' && el.tagName !== 'SELECT' && el.dataset.k !== 'qty') setReview(el);
   if (el.dataset.rvext && el.type !== 'checkbox' && el.tagName !== 'SELECT') setReview(el);
