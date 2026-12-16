@@ -509,6 +509,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .del-prev{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-height:260px;font-size:13px}
 .dp-g{margin-bottom:10px}.dp-h{display:flex;gap:8px;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--t2);margin-bottom:4px}.dp-h .num{margin-left:auto}
 .dp-i{padding:3px 0 3px 10px;border-left:2px solid var(--border);color:var(--t1)}
+table.lib td:first-child{min-width:250px}table.lib td.n{width:56px}table.lib td.n input{width:48px}table.lib select{max-width:150px}
 .rv-phase{margin-bottom:14px}.tplb{background:var(--bg-soft);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--t2)}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
 .rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
 .linkbtn{color:var(--t2)}
@@ -758,38 +759,76 @@ const SEED_TEMPLATES = [
     ] },
 ];
 // deliverable: hours per track = base + per × qty
-const D = (id, name, unit, kw, tr) => ({ id, name, unit, kw, tracks: Object.fromEntries(Object.entries(tr).map(([k, [base, per, title]]) => [k, { base, per, title }])) });
+const D = (id, name, unit, kw, tr, cat = 'design') => ({ id, name, unit, kw, cat, tracks: Object.fromEntries(Object.entries(tr).map(([k, [base, per, title]]) => [k, { base, per, title }])) });
+const LIB_CATS = [['strategy', 'Strategy'], ['campaign', 'Campaign'], ['branding', 'Branding'], ['design', 'Design'], ['website', 'Website UX/UI'], ['production', 'Production'], ['digital', 'Digital & social']];
+/* D(id, name, unit, keywords, roles, category) — roles: up to three slots of [base hours, hours per unit, job title] */
 const SEED_LIBRARY = [
-  D('brochure', 'Brochure / booklet', 'page', ['brochure', 'booklet', 'catalogue', 'annual report', 'magazine'], { design: [0, 1.5, T.DES], copy: [0, 1, T.CW], production: [0, 0.5, T.DES] }),
-  D('flyer', 'Flyer / leaflet', 'side', ['flyer', 'leaflet', 'dl', 'mailer', 'postcard', 'a4 page', 'one pager', 'one-pager', 'fact sheet', 'sell sheet'], { design: [0, 1.5, T.DES], copy: [0, 1, T.CW], production: [0, 0.5, T.DES] }),
-  D('poster', 'Poster', 'design', ['poster', 'office posters'], { design: [2, 2, T.AD], copy: [0, 0.5, T.CW], production: [0, 1, T.DES] }),
-  D('stationery', 'Stationery (business cards, letterhead)', 'item', ['business card', 'letterhead', 'stationery', 'email signature', 'compliment slip'], { design: [0, 3.5, T.DES], production: [0, 0.5, T.DES] }),
-  D('ppt', 'PowerPoint / presentation template', 'page', ['powerpoint', 'ppt', 'presentation template', 'pitch deck', 'sales deck', 'keynote', 'deck'], { design: [5, 1.3, T.DES], copy: [0, 0.3, T.CW] }),
-  D('social', 'Social media assets', 'asset', ['social', 'social media', 'instagram', 'facebook', 'tiktok', 'linkedin', 'stories', 'reels', 'carousel', 'social posts', 'posts'], { design: [2, 0.75, T.AD], copy: [0, 0.25, T.CW], production: [0, 0.5, T.DES] }),
-  D('social-tpl', 'Social templates', 'template', ['social templates', 'post templates', 'organic templates', 'paid templates'], { design: [0, 4, T.DES] }),
-  D('social-hdr', 'Social headers & icons', 'asset', ['header', 'cover image', 'social icons', 'profile image'], { design: [0, 2, T.DES] }),
-  D('display', 'Digital display banners', 'size', ['display', 'banners', 'banner ads', 'digital banners', 'programmatic', 'html5', 'gdn', 'ad sizes'], { design: [6, 0, T.AD], copy: [1, 0, T.CW], production: [0, 1, T.DES] }),
-  D('web-banner', 'Website banners', 'size', ['website banners', 'web banners', 'hero banner', 'homepage banner', 'tiles'], { design: [3, 0, T.AD], production: [0, 1, T.DES] }),
-  D('ooh', 'Out of home artwork', 'format', ['ooh', 'out of home', 'out-of-home', 'billboard', 'bus shelter', 'adshel', 'street furniture', 'outdoor', 'digital screens', 'dooh'], { design: [6, 3, T.AD], copy: [2, 0, T.CW], production: [0, 2, T.DES] }),
-  D('press', 'Press / print ad', 'format', ['press ad', 'print ad', 'newspaper', 'magazine ad', 'press'], { design: [4, 2, T.AD], copy: [2, 0, T.CW], production: [0, 1.5, T.DES] }),
-  D('tv-script', 'TV script & storyboard', 'script', ['tvc', 'tv script', 'storyboard', 'television', 'tv commercial', 'bvod'], { design: [0, 6, T.AD], copy: [0, 10, T.CW] }),
-  D('radio-script', 'Radio script', 'script', ['radio', 'radio script', 'audio', 'spotify', 'podcast ad'], { copy: [2, 6, T.CW] }),
-  D('video', 'Video edit (social / online)', 'video', ['video', 'cutdown', 'cut-down', 'edit', 'reel', 'youtube'], { design: [0, 6, T.MO], production: [0, 3, T.MO] }),
-  D('motion', 'Motion graphics / animation', 'animation', ['animation', 'motion graphics', 'animated', 'gif', 'explainer'], { design: [0, 8, T.MO], production: [0, 2, T.MO] }),
-  D('edm', 'EDM / email', 'email', ['edm', 'email', 'newsletter', 'mailchimp', 'klaviyo'], { design: [0, 4, T.DES], copy: [0, 2, T.CW], production: [0, 2, T.DEV] }),
-  D('landing', 'Landing page', 'page', ['landing page', 'microsite', 'campaign page'], { design: [4, 6, T.DES], copy: [0, 2, T.CW], production: [4, 8, T.DEV] }),
-  D('website', 'Website', 'page', ['website', 'web design', 'site redesign', 'homepage', 'web pages'], { design: [12, 3, T.DES], copy: [0, 2, T.CW], production: [16, 4, T.DEV] }),
-  D('logo', 'Logo design', 'logo', ['logo', 'wordmark', 'logomark', 'monogram'], { design: [0, 40, T.DD], production: [0, 6, T.DES] }),
-  D('guidelines', 'Brand guidelines', 'document', ['guidelines', 'style guide', 'brand book', 'brand guide'], { design: [0, 24, T.DES], production: [0, 4, T.DES] }),
-  D('signage', 'Signage', 'sign', ['signage', 'sign', 'wayfinding', 'shopfront'], { design: [0, 2.5, T.DES], production: [0, 0.75, T.DES] }),
-  D('pullup', 'Pull-up banner', 'banner', ['pull up', 'pull-up', 'roll up', 'banner stand', 'event banner'], { design: [0, 4, T.DES], production: [0, 2, T.DES] }),
-  D('packaging', 'Packaging', 'SKU', ['packaging', 'label', 'pack design', 'labels', 'can design', 'bottle'], { design: [16, 6, T.DD], production: [0, 3, T.DES] }),
-  D('merch', 'Merchandise / uniform', 'item', ['uniform', 'mug', 'notebook', 'merchandise', 'merch', 'tote', 'folder', 'clipboard', 'apparel'], { design: [0, 2.5, T.DES], production: [0, 0.5, T.DES] }),
-  D('photo-dir', 'Photography art direction', 'shoot day', ['photography', 'photo shoot', 'photoshoot', 'shoot', 'imagery'], { design: [4, 4, T.AD], production: [0, 8, T.AD] }),
-  D('dm-mgmt', 'Digital marketing management', 'month', ['digital marketing', 'campaign management', 'paid social management', 'ads management', 'media management'], { production: [0, 6, T.DM] }),
+  // Strategy
+  D('strat-workshop', 'Discovery / immersion workshop', 'workshop', ['workshop', 'immersion', 'discovery session', 'kick off workshop', 'stakeholder workshop'], { design: [4, 3, T.SD], copy: [2, 3, T.ST] }, 'strategy'),
+  D('strat-research', 'Desktop research & audit', 'each', ['desktop research', 'audit', 'competitor review', 'competitor analysis', 'market review'], { copy: [0, 12, T.ST], design: [0, 2, T.SD] }, 'strategy'),
+  D('strat-reverse', 'Reverse brief', 'each', ['reverse brief'], { copy: [0, 6, T.ST], design: [0, 1, T.SD] }, 'strategy'),
+  D('strat-persona', 'Audience personas', 'persona', ['persona', 'personas', 'audience segments', 'target audience profile'], { copy: [4, 3, T.ST] }, 'strategy'),
+  D('strat-comms', 'Communications strategy', 'each', ['communications strategy', 'comms strategy', 'channel strategy', 'campaign strategy', 'content strategy'], { design: [0, 16, T.SD], copy: [0, 12, T.ST] }, 'strategy'),
+  D('strat-brand', 'Brand strategy & positioning', 'each', ['brand strategy', 'positioning', 'brand platform', 'brand proposition', 'brand framework'], { design: [0, 30, T.SD], copy: [0, 16, T.ST] }, 'strategy'),
+  D('strat-msg', 'Key messaging & tone of voice', 'each', ['key messaging', 'messaging framework', 'tone of voice', 'key messages', 'brand voice'], { copy: [0, 16, T.CW], design: [0, 4, T.SD] }, 'strategy'),
+  // Campaign
+  D('camp-idea', 'Campaign idea', 'route', ['campaign idea', 'big idea', 'creative concept', 'creative routes', 'campaign concept', 'creative platform', 'concepts'], { design: [10, 14, T.AD], copy: [6, 10, T.CW], production: [4, 3, T.CD] }, 'campaign'),
+  D('camp-dev', 'Campaign development & look and feel', 'each', ['campaign development', 'look and feel', 'key visual', 'hero visual', 'campaign toolkit'], { design: [0, 20, T.AD], copy: [0, 6, T.CW], production: [0, 4, T.CD] }, 'campaign'),
+  D('tv-script', 'TVC / online video script & storyboard', 'script', ['tvc', 'tv script', 'storyboard', 'television', 'tv commercial', 'bvod', 'video script'], { design: [0, 6, T.AD], copy: [0, 10, T.CW], production: [0, 2, T.CD] }, 'campaign'),
+  D('radio-script', 'Radio / audio script', 'script', ['radio', 'radio script', 'audio', 'spotify', 'podcast ad'], { copy: [2, 6, T.CW] }, 'campaign'),
+  D('ooh', 'Out of home', 'format', ['ooh', 'out of home', 'out-of-home', 'billboard', 'bus shelter', 'adshel', 'street furniture', 'outdoor', 'digital screens', 'dooh'], { design: [6, 3, T.AD], copy: [2, 0, T.CW], production: [0, 2, T.DES] }, 'campaign'),
+  D('press', 'Press / print ad', 'format', ['press ad', 'print ad', 'newspaper', 'magazine ad', 'press'], { design: [4, 2, T.AD], copy: [2, 0, T.CW], production: [0, 1.5, T.DES] }, 'campaign'),
+  D('display', 'Digital display banners', 'size', ['display', 'banners', 'banner ads', 'digital banners', 'programmatic', 'html5', 'gdn', 'ad sizes'], { design: [6, 0, T.AD], copy: [1, 0, T.CW], production: [0, 1, T.DES] }, 'campaign'),
+  D('camp-pos', 'Point of sale / retail', 'item', ['point of sale', 'pos', 'retail', 'in-store', 'shelf talker', 'wobbler', 'counter card'], { design: [4, 2, T.AD], copy: [1, 0.5, T.CW], production: [0, 1, T.DES] }, 'campaign'),
+  D('camp-activation', 'Activation / event concept', 'each', ['activation', 'event concept', 'experiential', 'launch event', 'stunt'], { design: [0, 12, T.AD], copy: [0, 6, T.CW], production: [0, 4, T.CD] }, 'campaign'),
+  // Branding
+  D('brand-naming', 'Naming', 'each', ['naming', 'name generation', 'brand name', 'product name'], { copy: [0, 20, T.CW], design: [0, 4, T.CD] }, 'branding'),
+  D('logo', 'Logo & visual identity', 'route', ['logo', 'wordmark', 'logomark', 'monogram', 'visual identity', 'brand identity', 'identity'], { design: [8, 12, T.DD], production: [10, 10, T.DES] }, 'branding'),
+  D('brand-assets', 'Brand asset suite (patterns, icons, graphics)', 'asset', ['brand assets', 'icons', 'iconography', 'patterns', 'graphic devices', 'illustrations'], { design: [4, 2, T.DES], production: [0, 0.5, T.DD] }, 'branding'),
+  D('guidelines', 'Brand guidelines', 'document', ['guidelines', 'style guide', 'brand book', 'brand guide'], { design: [0, 24, T.DES], production: [0, 4, T.DD] }, 'branding'),
+  D('stationery', 'Stationery (business cards, letterhead)', 'item', ['business card', 'letterhead', 'stationery', 'compliment slip'], { design: [0, 3.5, T.DES], production: [0, 0.5, T.DES] }, 'branding'),
+  D('brand-sig', 'Email signature', 'each', ['email signature', 'email signatures'], { design: [0, 2, T.DES], production: [0, 2, T.DEV] }, 'branding'),
+  D('ppt', 'Presentation template', 'layout', ['powerpoint', 'ppt', 'presentation template', 'pitch deck', 'sales deck', 'keynote', 'deck', 'google slides'], { design: [5, 1.3, T.DES], copy: [0, 0.3, T.CW] }, 'branding'),
+  D('signage', 'Signage & wayfinding', 'sign', ['signage', 'sign', 'wayfinding', 'shopfront'], { design: [0, 2.5, T.DES], production: [0, 0.75, T.DES] }, 'branding'),
+  D('packaging', 'Packaging', 'SKU', ['packaging', 'label', 'pack design', 'labels', 'can design', 'bottle'], { design: [16, 6, T.DD], production: [0, 3, T.DES] }, 'branding'),
+  D('merch', 'Merchandise / uniform', 'item', ['uniform', 'mug', 'notebook', 'merchandise', 'merch', 'tote', 'apparel'], { design: [0, 2.5, T.DES], production: [0, 0.5, T.DES] }, 'branding'),
+  // Design
+  D('brochure', 'Brochure / booklet / report', 'page', ['brochure', 'booklet', 'catalogue', 'annual report', 'magazine', 'report'], { design: [0, 1.5, T.DES], copy: [0, 1, T.CW], production: [0, 0.5, T.DES] }, 'design'),
+  D('flyer', 'Flyer / one-pager', 'side', ['flyer', 'leaflet', 'dl', 'mailer', 'postcard', 'one pager', 'one-pager', 'fact sheet', 'sell sheet'], { design: [0, 1.5, T.DES], copy: [0, 1, T.CW], production: [0, 0.5, T.DES] }, 'design'),
+  D('poster', 'Poster', 'design', ['poster', 'posters'], { design: [2, 2, T.AD], copy: [0, 0.5, T.CW], production: [0, 1, T.DES] }, 'design'),
+  D('infographic', 'Infographic', 'each', ['infographic', 'data visualisation', 'diagram'], { design: [0, 6, T.DES], copy: [0, 1, T.CW] }, 'design'),
+  D('pullup', 'Pull-up banner', 'banner', ['pull up', 'pull-up', 'roll up', 'banner stand', 'event banner'], { design: [0, 4, T.DES], production: [0, 2, T.DES] }, 'design'),
+  D('doc-tpl', 'Document template (Word / Google)', 'template', ['word template', 'document template', 'report template', 'proposal template'], { design: [0, 4, T.DES], production: [0, 2, T.DES] }, 'design'),
+  D('invite', 'Invitation / certificate / menu', 'item', ['invitation', 'invite', 'certificate', 'menu'], { design: [0, 3, T.DES], copy: [0, 0.5, T.CW] }, 'design'),
+  // Website UX/UI
+  D('web-sitemap', 'Sitemap & user journeys', 'each', ['sitemap', 'site map', 'user journeys', 'user flows', 'information architecture'], { design: [0, 8, T.DES], copy: [0, 4, T.ST] }, 'website'),
+  D('web-wire', 'Wireframes', 'page', ['wireframe', 'wireframes', 'ux', 'prototype'], { design: [4, 2, T.DES] }, 'website'),
+  D('web-ui', 'UI design', 'page', ['ui design', 'page design', 'web design', 'app design', 'screens'], { design: [8, 4, T.DES], production: [2, 0.5, T.DD] }, 'website'),
+  D('web-copy', 'Website copy', 'page', ['website copy', 'web copy', 'page copy', 'content writing'], { copy: [0, 2, T.CW] }, 'website'),
+  D('website', 'Website build (CMS)', 'page', ['website', 'website build', 'web build', 'development', 'cms', 'webflow', 'wordpress', 'shopify'], { production: [16, 4, T.DEV] }, 'website'),
+  D('landing', 'Landing page', 'page', ['landing page', 'microsite', 'campaign page'], { design: [4, 6, T.DES], copy: [0, 2, T.CW], production: [4, 8, T.DEV] }, 'website'),
+  D('web-banner', 'Website banners & tiles', 'size', ['website banners', 'web banners', 'hero banner', 'homepage banner', 'tiles'], { design: [3, 0, T.AD], production: [0, 1, T.DES] }, 'website'),
+  D('web-seo', 'SEO setup', 'each', ['seo', 'search engine optimisation', 'metadata'], { production: [0, 8, T.DM] }, 'website'),
+  // Production
+  D('photo-dir', 'Photography art direction', 'shoot day', ['photography', 'photo shoot', 'photoshoot', 'shoot', 'imagery'], { design: [4, 4, T.AD], production: [0, 8, T.AD] }, 'production'),
+  D('video-dir', 'Video shoot direction', 'shoot day', ['video shoot', 'filming', 'film shoot', 'shoot direction'], { design: [4, 4, T.AD], production: [0, 8, T.CD] }, 'production'),
+  D('video', 'Video edit', 'video', ['video', 'edit', 'reel', 'youtube', 'video edit'], { design: [0, 6, T.MO], production: [0, 3, T.MO] }, 'production'),
+  D('cutdowns', 'Video cutdowns & resizes', 'version', ['cutdown', 'cut-down', 'cutdowns', 'resize video', 'video versions'], { production: [0, 1.5, T.MO] }, 'production'),
+  D('motion', 'Motion graphics / animation', 'animation', ['animation', 'motion graphics', 'animated', 'gif', 'explainer'], { design: [0, 8, T.MO], production: [0, 2, T.MO] }, 'production'),
+  D('fa', 'Finished art & resizes', 'size', ['finished art', 'resizes', 'resizing', 'adaptations', 'artwork', 'roll out'], { production: [0, 1, T.DES] }, 'production'),
+  D('print-mgmt', 'Print management', 'job', ['print management', 'printing', 'print run', 'proofs'], { production: [0, 2, T.AM] }, 'production'),
+  // Digital & social
+  D('social', 'Social media assets', 'asset', ['social', 'social media', 'instagram', 'facebook', 'tiktok', 'linkedin', 'stories', 'reels', 'carousel', 'social posts', 'posts'], { design: [2, 0.75, T.AD], copy: [0, 0.25, T.CW], production: [0, 0.5, T.DES] }, 'digital'),
+  D('social-tpl', 'Social templates', 'template', ['social templates', 'post templates', 'organic templates', 'paid templates'], { design: [0, 4, T.DES] }, 'digital'),
+  D('social-hdr', 'Social profile headers & icons', 'asset', ['header', 'cover image', 'social icons', 'profile image'], { design: [0, 2, T.DES] }, 'digital'),
+  D('content-cal', 'Social content calendar', 'month', ['content calendar', 'content plan', 'social calendar', 'always on'], { copy: [0, 6, T.CW], design: [0, 1, T.ST] }, 'digital'),
+  D('edm', 'EDM / email', 'email', ['edm', 'email', 'newsletter', 'mailchimp', 'klaviyo'], { design: [0, 4, T.DES], copy: [0, 2, T.CW], production: [0, 2, T.DEV] }, 'digital'),
+  D('dm-setup', 'Paid media setup & tracking', 'each', ['media setup', 'tracking', 'pixel', 'analytics setup', 'campaign setup'], { production: [0, 8, T.DM] }, 'digital'),
+  D('dm-mgmt', 'Digital marketing management', 'month', ['digital marketing', 'campaign management', 'paid social management', 'ads management', 'media management'], { production: [0, 6, T.DM] }, 'digital'),
+  D('dm-report', 'Campaign reporting', 'report', ['reporting', 'campaign report', 'performance report', 'dashboard'], { production: [0, 4, T.DM] }, 'digital'),
 ];
 const X = (id, name, group, kw, cost, markup, supplier = '') => ({ id, name, group, kw, cost, markup, supplier });
-const SEED_EXTERNALS = [
+const SEED_EXTERNALS_OLD = [
   X('tvc-prod', 'TVC production', 'production', ['tvc production', 'tvc shoot', 'tv production', 'commercial production'], 100000, 20),
   X('radio-prod', 'Radio production', 'production', ['radio production', 'radio recording', 'voiceover', 'voice over'], 5000, 30),
   X('video-prod', 'Video production', 'production', ['video production', 'video shoot', 'film crew', 'videographer'], 15000, 20),
@@ -803,6 +842,7 @@ const SEED_EXTERNALS = [
   X('media-ooh', 'Out of home media', 'media', ['ooh media', 'billboard media', 'outdoor media'], 0, 0),
   X('media-digital', 'Digital marketing adspend', 'media', ['adspend', 'ad spend', 'media spend', 'paid media', 'media budget', 'media buy'], 0, 0),
 ];
+const SEED_EXTERNALS = [];
 const DEFAULT_SETTINGS = {
   agency: 'Born', company: 'Born Agency Pty Ltd', address: '507 Crown Street\nSurry Hills NSW 2010', abn: 'ABN 18 661 056 631',
   gst: 10, round: 10, markup: 30, amPct: 10, amMin: 0, wipHours: 0, amBasis: 'fee', amTitle: T.AM, tiers: { founder: 450, senior: 350, junior: 250, accounts: 250 }, contingency: 10, contNote: CONT_NOTE,
@@ -855,6 +895,14 @@ function migrate1216() {
   S.people.forEach(p => { if (/account/i.test(p.title || '') && p.tier !== 'custom' && p.tier !== 'founder') { p.tier = 'accounts'; p.rate = st.tiers.accounts; } });
   st.mig1216 = true; return true;
 }
+function migrate1216c() {
+  const st = S.settings; if (st.mig1216c) return false;
+  const oldIds = new Set(['brochure', 'flyer', 'poster', 'stationery', 'ppt', 'social', 'social-tpl', 'social-hdr', 'display', 'web-banner', 'ooh', 'press', 'tv-script', 'radio-script', 'video', 'motion', 'edm', 'landing', 'website', 'logo', 'guidelines', 'signage', 'pullup', 'packaging', 'merch', 'photo-dir', 'dm-mgmt']);
+  const fresh = clone(SEED_LIBRARY), ids = new Set(fresh.map(x => x.id));
+  const custom = S.library.filter(x => !oldIds.has(x.id) && !ids.has(x.id)).map(x => ({ ...x, cat: x.cat || 'design' }));
+  S.library = [...fresh, ...custom]; S.externals = [];
+  st.mig1216c = true; return true;
+}
 function migrate1216b() {
   const st = S.settings; if (st.mig1216b) return false;
   const seed = JSON.parse(JSON.stringify(SEED_TEMPLATES));
@@ -873,7 +921,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
-try { migrate1215(); migrate1216(); migrate1216b(); } catch (e) { console.error(e); }
+try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -958,7 +1006,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
-    try { migrate1215(); migrate1216(); migrate1216b(); } catch (e) { console.error(e); }
+    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
@@ -2013,16 +2061,6 @@ function vReview(d) {
       ${missed.length ? `<div class="rv-missed"><div class="lbl">${rv.fromList ? 'In the brief but not on your list — add?' : 'Also mentioned in the brief'}</div>${missed.map(r => `<button class="sugg" data-act="rvinclude" data-id="${r.id}" title="${esc(r.source)}"><i class="fa-solid fa-plus"></i>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</button>`).join('')}</div>` : ''}
     </section>
 
-    <section class="rv-sec"><div class="rv-h"><h3>Supplier costs</h3><span class="hint">Production, research and media — cost plus markup</span><span class="grow"></span><button class="btn sm" data-act="rvaddext"><i class="fa-solid fa-plus"></i>Add cost</button></div>
-      ${rv.ext.length ? `<div class="rv-list">${rv.ext.map(x => `<div class="rv-it ${x.on ? '' : 'off'}"><div class="rv-row">
-        <label class="ck"><input type="checkbox" data-rvext="${x.id}" data-k="on" ${x.on ? 'checked' : ''}><span></span></label>
-        <div class="rv-main"><input class="rv-name" data-rvext="${x.id}" data-k="name" value="${esc(x.name)}">${x.source ? `<div class="rv-src"><span class="q"><i class="fa-solid fa-quote-left"></i>${esc(x.source)}</span></div>` : ''}</div>
-        <label class="money-in"><span>$</span><input class="num" type="number" step="500" data-rvext="${x.id}" data-k="cost" value="${x.cost}"></label>
-        <label class="money-in sm"><span>+</span><input class="num" type="number" data-rvext="${x.id}" data-k="markup" value="${x.markup}"><span>%</span></label>
-        <select class="mini-sel" data-rvext="${x.id}" data-k="group">${[['production', 'Production'], ['research', 'Research'], ['media', 'Media buy']].map(([k, l]) => `<option value="${k}" ${x.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <button class="ib del" data-act="rvdelext" data-id="${x.id}"><i class="fa-solid fa-xmark"></i></button></div></div>`).join('')}</div>` : '<p class="hint">None in the brief.</p>'}
-    </section>
-
     <section class="rv-sec"><div class="rv-h"><h3>Team</h3><span class="hint">${esc(rv.teamReason || 'Suggested from the template and deliverables — tap to change')}</span></div>
       <div class="team-pick">${S.people.map(p => { const sel = rv.team.includes(p.id); return `<label class="tp ${sel ? 'on' : ''}"><input type="checkbox" data-rvteam="${p.id}" ${sel ? 'checked' : ''}>${av(p)}<span>${esc(p.name || p.title)}${p.name ? `<small>${esc(p.title)}</small>` : ''}</span></label>`; }).join('')}</div>
     </section>
@@ -2817,17 +2855,21 @@ function vRates() {
 
 /* ---------------- library (deliverables · externals · templates) ---------------- */
 function vLibrary() {
+  if (UI.libTab === 'externals') UI.libTab = 'deliverables';
   const tab = UI.libTab;
-  const tabs = `<div class="tabs">${[['deliverables', 'Deliverables'], ['externals', 'External costs'], ['templates', 'Project templates']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="libtab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['deliverables', 'Deliverables'], ['templates', 'Project templates']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="libtab" data-v="${k}">${l}</button>`).join('')}</div>`;
   const tOpts = sel => titles().map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
   let body = '';
   if (tab === 'deliverables') {
-    body = `<p class="hint" style="margin-bottom:12px">Hours = base + per unit × quantity, split into design, copy and production. e.g. Brochure: 1.5h design + 1h copy + 0.5h production per page → A4 2 pages = 6h.</p>
-    <div class="card" style="overflow-x:auto"><table class="ed"><thead><tr><th>Deliverable</th><th style="width:90px">Unit</th>${TRACKS.map(([, l]) => `<th colspan="3" style="text-align:center">${l} <span class="faint" style="text-transform:none;font-weight:400">base · per · who</span></th>`).join('')}<th style="width:70px;text-align:right">e.g. ×2</th><th style="width:34px"></th></tr></thead><tbody>
-    ${S.library.map(d => `<tr><td><input data-f="lib.name" data-id="${d.id}" value="${esc(d.name)}"><input data-f="lib.kw" data-id="${d.id}" value="${esc(d.kw.join(', '))}" placeholder="brief keywords" style="font-size:11.5px;color:var(--t3)"></td><td><input data-f="lib.unit" data-id="${d.id}" value="${esc(d.unit)}"></td>
-      ${TRACKS.map(([k]) => { const t = d.tracks[k] || {}; return `<td class="n"><input type="number" step="0.5" min="0" data-f="lib.base" data-id="${d.id}" data-tr="${k}" value="${t.base ?? ''}" placeholder="0"></td><td class="n"><input type="number" step="0.25" min="0" data-f="lib.per" data-id="${d.id}" data-tr="${k}" value="${t.per ?? ''}" placeholder="0"></td><td style="width:120px"><select data-fc="lib.title" data-id="${d.id}" data-tr="${k}"><option value="">—</option>${tOpts(t.title)}</select></td>`; }).join('')}
-      <td class="num faint" style="text-align:right">${hrs(TRACKS.reduce((a, [k]) => a + trackHours(d, k, 2), 0))}</td><td><button class="ib del" data-act="dellib" data-id="${d.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`).join('')}
-    </tbody></table></div>`;
+    const cat = UI.libCat || 'all', slots = [['design', 'Lead role'], ['copy', 'Second role'], ['production', 'Third role']];
+    const rowsOf = c => S.library.filter(d => (d.cat || 'design') === c);
+    const tr = d => `<tr><td><input data-f="lib.name" data-id="${d.id}" value="${esc(d.name)}"><input data-f="lib.kw" data-id="${d.id}" value="${esc(d.kw.join(', '))}" placeholder="words to match in briefs" style="font-size:11.5px;color:var(--t3)"></td><td><input data-f="lib.unit" data-id="${d.id}" value="${esc(d.unit)}"></td>
+      ${slots.map(([k]) => { const t = d.tracks[k] || {}; return `<td style="width:150px"><select data-fc="lib.title" data-id="${d.id}" data-tr="${k}"><option value="">—</option>${titles().map(x => `<option ${t.title === x && (t.base || t.per) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td><td class="n"><input type="number" step="0.5" min="0" data-f="lib.base" data-id="${d.id}" data-tr="${k}" value="${t.base || ''}" placeholder="0"></td><td class="n"><input type="number" step="0.25" min="0" data-f="lib.per" data-id="${d.id}" data-tr="${k}" value="${t.per || ''}" placeholder="0"></td>`; }).join('')}
+      <td class="num faint" style="text-align:right">${hrs(TRACKS.reduce((a, [k]) => a + trackHours(d, k, 1), 0))}</td><td><select data-fc="lib.cat" data-id="${d.id}" title="Category">${LIB_CATS.map(([k, l]) => `<option value="${k}" ${(d.cat || 'design') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td><button class="ib del" data-act="dellib" data-id="${d.id}"><i class="fa-regular fa-trash-can"></i></button></td></tr>`;
+    body = `<div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:12px">${seg('libCat', cat, [['all', 'All'], ...LIB_CATS])}<span class="hint grow">Born's standard deliverables. Hours = base + per unit × quantity, for up to three roles. Used to estimate pasted deliverables and to price anything the AI matches.</span></div>
+    <div class="card" style="overflow-x:auto"><table class="ed lib"><thead><tr><th>Deliverable</th><th style="width:90px">Unit</th>${slots.map(([, l]) => `<th colspan="3">${l} <span class="faint" style="text-transform:none;font-weight:400">who · base · per</span></th>`).join('')}<th style="width:60px;text-align:right">×1</th><th style="width:130px">Category</th><th style="width:34px"></th></tr></thead>
+    ${LIB_CATS.filter(([k]) => cat === 'all' || cat === k).map(([k, l]) => rowsOf(k).length || cat === k ? `<tbody><tr class="grp"><td colspan="14"><b>${l}</b> <span class="faint">${rowsOf(k).length}</span></td></tr>${rowsOf(k).map(tr).join('')}</tbody>` : '').join('')}
+    </table></div>`;
   } else if (tab === 'externals') {
     body = `<p class="hint" style="margin-bottom:12px">Third-party costs. Client price = cost × (1 + markup). Media is usually passed through at 0%.</p>
     <div class="card" style="max-width:1000px"><table class="ed"><thead><tr><th>Item</th><th>Brief keywords</th><th style="width:130px">Group</th><th style="width:150px">Default supplier</th><th class="n" style="width:110px;text-align:right">Default cost</th><th class="n" style="text-align:right">Markup %</th><th style="width:34px"></th></tr></thead><tbody>
@@ -2930,7 +2972,7 @@ async function readBrief() {
   let rv = null, err = '';
   if (S.settings.ai) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
   if (!rv) rv = manualReview(d, S.settings.ai ? { mode: 'local', error: err } : txt.length >= 15 ? { mode: 'local', aiOff: true } : { mode: 'manual' });
-  rv.rows.forEach(r => withRoles(r, rv.phases, rv.size)); rv.team = [...new Set([...(rv.team || []), ...suggestTeam(rv.type, rv.size, rv.rows)])];
+  rv.ext = []; rv.rows.forEach(r => withRoles(r, rv.phases, rv.size)); rv.team = [...new Set([...(rv.team || []), ...suggestTeam(rv.type, rv.size, rv.rows)])];
   rv.calib = calibrate(txt); d.review = rv; if (!d.name && rv.title) d.name = rv.title;
   done(); render(); window.scrollTo(0, 0);
 }
@@ -3015,7 +3057,7 @@ const ACT = {
   rvroledel: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.roles.splice(+a.dataset.i, 1); r.auto = false; render(); },
   rvwt: a => { const rv = window._draft.review, w = wt(a.dataset.id), has = rv.types.includes(w.id);
     if (has) { if (rv.phases.length < 2) return toast('Keep at least one phase'); rv.types = rv.types.filter(x => x !== w.id); rv.phases = rv.phases.filter(n => n !== w.name); rv.rows = rv.rows.filter(r => !(r.tpl && r.phase === w.name)); rv.rows.forEach(r => { if (r.phase === w.name) r.phase = guessPhase(r.name, rv.phases); }); }
-    else { const tp = tplRows({ ...window._draft, types: [w.id] }, rv.size, rv.rows); rv.rows.push(...tp.rows); rv.ext.push(...tp.ext); rv.types.push(w.id); rv.types.sort((x, y) => WORK_TYPES.findIndex(q => q.id === x) - WORK_TYPES.findIndex(q => q.id === y)); const cust = rv.phases.filter(n => !WORK_TYPES.some(q => q.name === n)); rv.phases = [...rv.types.map(x => wt(x).name), ...cust]; }
+    else { const tp = tplRows({ ...window._draft, types: [w.id] }, rv.size, rv.rows); rv.rows.push(...tp.rows); rv.types.push(w.id); rv.types.sort((x, y) => WORK_TYPES.findIndex(q => q.id === x) - WORK_TYPES.findIndex(q => q.id === y)); const cust = rv.phases.filter(n => !WORK_TYPES.some(q => q.name === n)); rv.phases = [...rv.types.map(x => wt(x).name), ...cust]; }
     rv.type = wt(rv.types[0])?.tpl || rv.type; render(); },
   rvdelrow: a => { const rv = window._draft.review; rv.rows = rv.rows.filter(r => r.id !== a.dataset.id); render(); },
   rvaddext: () => { window._draft.review.ext.push(extRow({ name: 'External cost', group: 'production', cost: 0, markup: S.settings.markup })); render(); },
@@ -3055,7 +3097,7 @@ const ACT = {
   delpast: async a => { if (await confirmBox('Remove this scope from the pricing model?', 'Remove')) { S.past = S.past.filter(p => p.id !== a.dataset.id); save(); render(); } },
   addperson: () => { S.people.push({ id: uid(), name: '', title: '', tier: 'junior', rate: S.settings.tiers?.junior || 250, cost: 80 }); save(); render(); },
   delperson: async a => { const used = S.scopes.some(s => s.phases.some(p => p.items.some(i => i.lines.some(l => l.personId === a.dataset.id)))); if (await confirmBox(used ? 'This person is on existing estimates — those lines will show $0 until reassigned. Delete?' : 'Delete this person?')) { S.people = S.people.filter(r => r.id !== a.dataset.id); save(); render(); } },
-  addlib: () => { S.library.unshift({ id: uid(), name: 'New deliverable', unit: 'each', kw: [], tracks: { design: { base: 0, per: 2, title: T.DES } } }); save(); render(); },
+  addlib: () => { S.library.unshift({ id: uid(), name: 'New deliverable', unit: 'each', kw: [], cat: UI.libCat && UI.libCat !== 'all' ? UI.libCat : 'design', tracks: { design: { base: 0, per: 2, title: T.DES } } }); save(); render(); },
   dellib: async a => { if (await confirmBox('Remove this deliverable from the library?')) { S.library = S.library.filter(d => d.id !== a.dataset.id); save(); render(); } },
   addext: () => { S.externals.unshift({ id: uid(), name: 'New external cost', group: 'production', kw: [], cost: 0, markup: S.settings.markup, supplier: '' }); save(); render(); },
   delext: async a => { if (await confirmBox('Remove this external cost?')) { S.externals = S.externals.filter(d => d.id !== a.dataset.id); save(); render(); } },
@@ -3136,6 +3178,7 @@ function setField(el) {
   if (obj === 'lib') {
     const L = S.library.find(x => x.id === d.id);
     if (key === 'kw') L.kw = v.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+    else if (key === 'title' && !v) { delete L.tracks[d.tr]; save(); return render(); }
     else if (['base', 'per', 'title'].includes(key)) { const t = L.tracks[d.tr] || (L.tracks[d.tr] = { base: 0, per: 0, title: d.tr === 'copy' ? T.CW : T.DES }); t[key] = key === 'title' ? v : +v || 0; if (!t.base && !t.per && key !== 'title') delete L.tracks[d.tr]; }
     else L[key] = v;
     save(); return;
