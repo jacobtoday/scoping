@@ -922,6 +922,17 @@ function migrate1218() {
   const w = S.library.find(x => x.id === 'web-wire'); if (w) w.kw = w.kw.filter(k => k !== 'ux');
   st.mig1218 = true; return true;
 }
+/* phase titles must be one of the usual phases — retitle optional phases that were named after a deliverable line (drafts only) */
+function migrate1218c() {
+  const st = S.settings; if (st.mig1218c) return false;
+  const usual = WORK_TYPES.map(w => w.name);
+  S.scopes.filter(s => s.status === 'draft').forEach(s => s.phases.forEach(p => {
+    if (!p.optional || usual.some(u => p.name === u || p.name.startsWith(u + ' ('))) return;
+    const pool = s.phases.filter(x => !x.optional).map(x => x.name).filter(n => usual.includes(n));
+    p.optName = p.optName || p.name; p.name = `${guessPhase(p.optName, pool.length ? pool : usual)} (optional)`;
+  }));
+  st.mig1218c = true; return true;
+}
 function migrate1218b() {
   const st = S.settings; if (st.mig1218b) return false;
   const o = S.library.find(x => x.id === 'ooh'); if (o) o.kw = o.kw.filter(k => k !== 'outdoor');
@@ -953,7 +964,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
-try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); } catch (e) { console.error(e); }
+try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); migrate1218c(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -1038,7 +1049,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
-    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); } catch (e) { console.error(e); }
+    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); migrate1218c(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
@@ -1302,7 +1313,7 @@ function genPhaseDesc(s, p, v = 0) {
   }[k];
   let out = T[v % T.length];
   if (s.feedback || p.items.some(i => /feedback round|round of (changes|feedback|amends)|rounds? of (changes|feedback|amends)/i.test(i.name))) out = out.replace(/ Each asset is crafted, reviewed and refined with two rounds of changes\./, s.feedback ? '' : ' Feedback rounds are as listed.');
-  if (p.optional) out = `Optional add-on covering ${list}. Priced separately and not included in the project total.`;
+  if (p.optional) out = `Optional add-on${p.optName ? ': ' + lcFirst(p.optName) : ' covering ' + list}. Priced separately and not included in the project total.`;
   return out;
 }
 function genOverview(s) {
@@ -1759,16 +1770,18 @@ function buildScope(d) {
     s.types = rv.types || [];
     const list = rv.phases.map((n, k) => newPhase(n, k)), byName = n => list.find(p => p.name === n) || list[0];
     rv.rows.filter(r => r.on && !r.optional).forEach(r => deliverableItems(r, team, factor).forEach(it => byName(r.phase).items.push(it)));
+    /* phase titles are always one of the scope's phases — never a deliverable line */
+    const optTitle = r => { const base = rv.phases.includes(r.phase) ? r.phase : guessPhase(r.name, rv.phases); return r.optional ? `${base} (optional)` : base; };
     const allowPhase = (r, k, optional) => {
-      const a = r.allowance, p = newPhase(r.name, list.length + k, { optional, ranged: true, noAM: true, allowance: { lo: a.lo, hi: a.hi, assumptions: [...(a.assumptions || [])] } });
-      p.items.push({ id: uid(), libId: null, kind: 'ext', name: 'Supplier allowance (provisional)', qty: 1, rLo: a.lo, rHi: a.hi, lines: [{ ...extLine({ supplier: 'Supplier — to be quoted', cost: a.lo, markup: 0 }), costLo: a.lo, costHi: a.hi, provisional: true }] });
+      const a = r.allowance, p = newPhase(optTitle(r), list.length + k, { optional, ranged: true, noAM: true, optName: r.name, allowance: { lo: a.lo, hi: a.hi, assumptions: [...(a.assumptions || [])] } });
+      p.items.push({ id: uid(), libId: null, kind: 'ext', name: `${r.name} — supplier allowance (provisional)`, qty: 1, rLo: a.lo, rHi: a.hi, lines: [{ ...extLine({ supplier: 'Supplier — to be quoted', cost: a.lo, markup: 0 }), costLo: a.lo, costHi: a.hi, provisional: true }] });
       const fee = +a.mgmtFee || 0, ln = intLine(S.settings.amTitle, 0, team); ln.hours = 0;
       if (fee > 0) { const rate = lineRate(ln) || 250; ln.hours = Math.round(fee / rate * 100) / 100; ln.rate = fee / ln.hours; }
       p.items.push({ id: uid(), libId: null, kind: 'core', name: 'Born production management', qty: 1, pending: !(fee > 0), lines: [ln] });
       return p;
     };
-    const opts = rv.rows.filter(r => r.on && r.optional).map((r, k) => { if (r.allowance) return allowPhase(r, k, true); const p = newPhase(r.name, list.length + k, { optional: true }); p.items.push(...deliverableItems(r, team, factor)); return p; });
-    rv.rows.filter(r => r.on && !r.optional && r.allowance).forEach((r, k) => opts.push(allowPhase(r, k, false)));
+    const opts = rv.rows.filter(r => r.on && r.optional).map((r, k) => { if (r.allowance) return allowPhase(r, k, true); const p = newPhase(optTitle(r), list.length + k, { optional: true, optName: r.name }); p.items.push(...deliverableItems(r, team, factor)); return p; });
+    rv.rows.filter(r => r.on && !r.optional && r.allowance).forEach((r, k) => { const p = allowPhase(r, k, false); p.name = `${optTitle(r)} — supplier allowance`; opts.push(p); });
     const media = newPhase(t.mediaPhase || 'Media Buy', list.length, { media: true });
     rv.ext.filter(x => x.on).forEach(x => {
       const it = { id: uid(), libId: null, extId: x.extId, kind: 'ext', name: x.name, qty: 1, lines: [extLine(x)] };
@@ -2353,7 +2366,7 @@ function sowHTML(s, split) {
   const cl = client(s.clientId), co = cl ? { name: cl.legal || cl.name, address: cl.address, abn: cl.abn } : (s.clientCo || {});
   const phRow = (p, i, opt) => {
     const label = opt ? p.name : st.sowNumber && !p.media ? `Phase ${WORDS[n++] || n}: ${p.name}` : p.name;
-    const items = clientItems(p).map(it => { const l = it.lines[0]; if (l?.provisional) return `Supplier allowance (provisional): $${money2(l.costLo)} – $${money2(l.costHi)} ex GST, subject to supplier quotes`; if (it.pending && !itemHours(it)) return `${it.name} — to be priced`; return it.name + (it.qty > 1 ? ` x ${it.qty}${it.unit ? ' ' + it.unit + (/s$/.test(it.unit) ? '' : 's') : ''}` : ''); });
+    const items = clientItems(p).map(it => { const l = it.lines[0]; if (l?.provisional) return `${it.name.replace(/\s*—\s*supplier allowance \(provisional\)$/i, '') ? it.name.replace(/\s*—\s*supplier allowance \(provisional\)$/i, '') + ' — s' : 'S'}upplier allowance (provisional): $${money2(l.costLo)} – $${money2(l.costHi)} ex GST, subject to supplier quotes`; if (it.pending && !itemHours(it)) return `${it.name} — to be priced`; return it.name + (it.qty > 1 ? ` x ${it.qty}${it.unit ? ' ' + it.unit + (/s$/.test(it.unit) ? '' : 's') : ''}` : ''); });
     const al = allowanceState(p), aNote = al ? `<div class="sow-alw">${al.pending ? 'Supplier allowance only — Born production management still to be priced. ' : ''}Provisional range${al.assumptions.length ? '; assumes ' + esc(al.assumptions.map(x => x.replace(/\.$/, '')).join('; ')) : ''}.</div>` : '';
     if (st.sowAM && p.items.some(i => i.kind === 'am' || i.kind === 'wip')) items.push('Account management & WIP meetings');
     return `<div class="sow-ph"><div class="l"><div class="pn">${esc(label)}</div>${st.sowDesc && p.desc ? `<div class="pd">${esc(p.desc)}</div>` : ''}${items.length ? `<ul class="sil">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${aNote}</div><div class="sfee">${rg && p.ranged ? `${money2(rg.ph[i][0])} – ${money2(rg.ph[i][1])}${al ? `<small>${al.pending ? 'allowance only · to be priced' : 'provisional'}</small>` : ''}` : money2(t.phasesClient[i])}</div></div>`;
