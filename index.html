@@ -224,6 +224,7 @@ table.est{width:100%;border-collapse:collapse;min-width:760px}
 .sow-ph .sil li{margin:0}
 .sow-ph .sil li::marker{color:#999}
 .sow-ph .sfee{font-size:8.6pt;font-weight:600;padding-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.45}
+.sow-opt-h{margin:14px 0 2px;padding-top:8px;border-top:0.5pt solid #000;font-size:8.6pt;font-weight:600}.sow-opt-h span{font-weight:400;color:#808080;margin-left:8px}
 .sow-note{margin:22px 0 16px;font-size:4.3pt;line-height:1.5;color:#808080}
 .sow-tot{border-top:1.2px solid #111;font-variant-numeric:tabular-nums}
 .sow-tot div{display:flex;justify-content:flex-end;gap:0;padding:6px 0}
@@ -520,6 +521,11 @@ table.lib td:first-child{min-width:250px}table.lib td.n{width:56px}table.lib td.
 .lb-role input{width:40px;border:none;background:transparent;font:inherit;font-weight:600;text-align:right;padding:3px 0}.lb-role span{color:var(--t3)}
 .lb-add{width:26px;height:26px;border-radius:8px;border:1px dashed var(--border-str);background:transparent;color:var(--t3);cursor:pointer;font-size:11px}
 .lb-tot{text-align:right;font-size:13px}
+.opt-chip{border:1px solid var(--border);background:#fff;border-radius:99px;padding:2px 9px;font-size:11px;color:var(--t3);cursor:pointer;white-space:nowrap}.opt-chip.on{background:var(--info-bg);border-color:transparent;color:var(--info)}
+.optb{background:var(--info-bg);color:var(--info);border-radius:5px;padding:1px 6px;font-size:10.5px;margin-left:4px}
+.var{background:var(--warning-bg);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:13px}.var.ok{display:flex;gap:10px;align-items:center;background:var(--bg-soft)}
+.var-h{display:flex;gap:10px;align-items:flex-start}.var-h>i{color:var(--warning);margin-top:3px}
+.var-list{margin-top:8px;border-top:1px solid rgba(0,0,0,.06)}.var-it{display:flex;gap:12px;align-items:center;padding:6px 0 0 24px}
 .rv-phase{margin-bottom:14px}.tplb{background:var(--bg-soft);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--t2)}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
 .rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
 .linkbtn{color:var(--t2)}
@@ -812,7 +818,7 @@ const SEED_LIBRARY = [
   D('invite', 'Invitation / certificate / menu', 'item', ['invitation', 'invite', 'certificate', 'menu'], { design: [0, 3, T.DES], copy: [0, 0.5, T.CW] }, 'design'),
   // Website UX/UI
   D('web-sitemap', 'Sitemap & user journeys', 'each', ['sitemap', 'site map', 'user journeys', 'user flows', 'information architecture'], { design: [0, 8, T.DES], copy: [0, 4, T.ST] }, 'website'),
-  D('web-wire', 'Wireframes', 'page', ['wireframe', 'wireframes', 'ux', 'prototype'], { design: [4, 2, T.DES] }, 'website'),
+  D('web-wire', 'Wireframes', 'page', ['wireframe', 'wireframes', 'prototype'], { design: [4, 2, T.DES] }, 'website'),
   D('web-ui', 'UI design', 'page', ['ui design', 'page design', 'web design', 'app design', 'screens'], { design: [8, 4, T.DES], production: [2, 0.5, T.DD] }, 'website'),
   D('web-copy', 'Website copy', 'page', ['website copy', 'web copy', 'page copy', 'content writing'], { copy: [0, 2, T.CW] }, 'website'),
   D('website', 'Website build (CMS)', 'page', ['website', 'website build', 'web build', 'development', 'cms', 'webflow', 'wordpress', 'shopify'], { production: [16, 4, T.DEV] }, 'website'),
@@ -905,6 +911,11 @@ function migrate1216() {
   S.people.forEach(p => { if (/account/i.test(p.title || '') && p.tier !== 'custom' && p.tier !== 'founder') { p.tier = 'accounts'; p.rate = st.tiers.accounts; } });
   st.mig1216 = true; return true;
 }
+function migrate1218() {
+  const st = S.settings; if (st.mig1218) return false;
+  const w = S.library.find(x => x.id === 'web-wire'); if (w) w.kw = w.kw.filter(k => k !== 'ux');
+  st.mig1218 = true; return true;
+}
 function migrate1216c() {
   const st = S.settings; if (st.mig1216c) return false;
   const oldIds = new Set(['brochure', 'flyer', 'poster', 'stationery', 'ppt', 'social', 'social-tpl', 'social-hdr', 'display', 'web-banner', 'ooh', 'press', 'tv-script', 'radio-script', 'video', 'motion', 'edm', 'landing', 'website', 'logo', 'guidelines', 'signage', 'pullup', 'packaging', 'merch', 'photo-dir', 'dm-mgmt']);
@@ -931,7 +942,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
-try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); } catch (e) { console.error(e); }
+try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -1016,7 +1027,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
-    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); } catch (e) { console.error(e); }
+    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
@@ -1076,12 +1087,13 @@ const phaseInternal = p => isNum(p.override) ? +p.override : phaseCalc(p);
 const roundTo = n => { const r = +S.settings.round || 1; return Math.round(n / r) * r; };
 const clientPhase = (s, p) => roundTo(phaseInternal(p));
 function totals(s) {
-  const phasesClient = s.phases.map(p => clientPhase(s, p));
-  const sub = phasesClient.reduce((a, b) => a + b, 0), disc = +s.discount || 0, net = sub - disc, contPct = +s.contingency || 0, cont = contPct ? roundTo(net * contPct / 100) : 0, ex = net + cont, gst = ex * (+S.settings.gst || 0) / 100;
+  const phasesClient = s.phases.map(p => clientPhase(s, p)), base = s.phases.map(p => !p.optional);
+  const optSub = phasesClient.reduce((a, b, i) => a + (base[i] ? 0 : b), 0);
+  const sub = phasesClient.reduce((a, b, i) => a + (base[i] ? b : 0), 0), disc = +s.discount || 0, net = sub - disc, contPct = +s.contingency || 0, cont = contPct ? roundTo(net * contPct / 100) : 0, ex = net + cont, gst = ex * (+S.settings.gst || 0) / 100;
   let intCost = 0, extCost = 0, intClient = 0, extClient = 0;
-  s.phases.forEach(p => p.items.forEach(i => i.lines.forEach(l => { if (l.type === 'ext') { extCost += lineCost(l); extClient += lineClient(l); } else { intCost += lineCost(l); intClient += lineClient(l); } })));
+  s.phases.filter(p => !p.optional).forEach(p => p.items.forEach(i => i.lines.forEach(l => { if (l.type === 'ext') { extCost += lineCost(l); extClient += lineClient(l); } else { intCost += lineCost(l); intClient += lineClient(l); } })));
   const cost = intCost + extCost;
-  return { sub, disc, net, cont, contPct, ex, gst, inc: ex + gst, hours: s.phases.reduce((a, p) => a + phaseHours(p), 0), work: intClient + extClient, phasesClient, intCost, extCost, intClient, extClient, cost, margin: net - cost, marginPct: net ? (net - cost) / net : 0 };
+  return { sub, optSub, optCount: base.filter(x => !x).length, disc, net, cont, contPct, ex, gst, inc: ex + gst, hours: s.phases.filter(p => !p.optional).reduce((a, p) => a + phaseHours(p), 0), work: intClient + extClient, phasesClient, intCost, extCost, intClient, extClient, cost, margin: net - cost, marginPct: net ? (net - cost) / net : 0 };
 }
 const trackHours = (d, track, qty) => { const t = d?.tracks?.[track]; return t ? (+t.base || 0) + (+t.per || 0) * Math.max(0, +qty || 0) : 0; };
 const libHours = (d, qty) => Object.fromEntries(TRACKS.map(([k]) => [k, Math.round(trackHours(d, k, qty) * 2) / 2]));
@@ -1208,13 +1220,16 @@ function genPhaseDesc(s, p, v = 0) {
     production: [`We bring the agreed direction to life across every touchpoint, producing ${list}. Each asset is crafted, reviewed and refined with two rounds of changes.`, `This phase covers ${list}, with every asset built to work hard and stay true to the agreed direction.`],
     delivery: [`This phase covers ${list}, managed by our team to make sure everything lands on time and on budget.`, `We manage ${list} end to end so the work reaches the right people.`],
   }[k];
-  return T[v % T.length];
+  let out = T[v % T.length];
+  if (p.items.some(i => /feedback round|round of (changes|feedback|amends)|rounds? of (changes|feedback|amends)/i.test(i.name))) out = out.replace(/ Each asset is crafted, reviewed and refined with two rounds of changes\./, ' Feedback rounds are as listed.');
+  if (p.optional) out = `Optional add-on covering ${list}. Priced separately and not included in the project total.`;
+  return out;
 }
 function genOverview(s) {
   const ctx = briefContext(s.brief);
   const top = s.phases.flatMap(p => clientItems(p)).slice(0, 5).map(i => lcFirst(i.name));
   return `${s.client || 'The client'} has briefed ${S.settings.agency} on ${s.name || 'this project'}.` + (ctx.goal ? ` The core goal is to ${lcFirst(ctx.goal).replace(/^to\s+/i, '')}.` : '') +
-    ` This scope sets out a ${s.phases.length}-phase approach${top.length ? ' covering ' + joinList(top) : ''}, over approximately ${s.weeks} weeks.`;
+    ` This scope sets out a ${s.phases.filter(p => !p.optional).length}-phase approach${top.length ? ' covering ' + joinList(top) : ''}, over approximately ${s.weeks} weeks.`;
 }
 
 /* ---------------- AI ---------------- */
@@ -1277,7 +1292,10 @@ function parseDelText(text, phases = []) {
     const w = WORK_TYPES.find(x => normTxt(x.name) === head || x.id === head || (x.id === 'uxui' && /^(website )?ux ?ui$|^ux$|^ui$|^website$|^web$/.test(head)) || (x.id === 'design' && /^ad hoc design$/.test(head)) || (x.id === 'design' && head === 'design'));
     const p = phases.find(n => normTxt(n) === head);
     if (ln.length < 40 && (p || w)) { cur = p || w.name; return; }
-    out.push({ name: ln.replace(/[;,.]$/, ''), phase: cur });
+    const optional = /\b(optional|add-?on|price[ds]? separately|separately priced)\b/i.test(ln);
+    let name = ln.replace(/[;,.]$/, '');
+    if (optional) { name = name.replace(/^(?:optional(?:\s+add-?on)?|add-?on)[\s,:–—-]*(?:price[ds]?\s+separately)?[\s,:–—-]*/i, '').replace(/[\s,(]*(optional|price[ds]? separately|separately priced)[)\s]*$/i, '').trim(); name = name.charAt(0).toUpperCase() + name.slice(1); }
+    out.push({ name, phase: cur, optional });
   });
   return out;
 }
@@ -1291,6 +1309,10 @@ function guessPhase(name, phases) {
 const mergeRoles = rs => Object.values(rs.reduce((a, x) => { (a[x.title] = a[x.title] || { title: x.title, hours: 0 }).hours += +x.hours || 0; return a; }, {})).map(x => ({ ...x, hours: r05(x.hours) }));
 function libRoles(L, qty) { const h = libHours(L, qty); return TRACKS.filter(([k]) => h[k] > 0).map(([k]) => ({ title: L.tracks[k]?.title || (k === 'copy' ? T.CW : k === 'production' ? T.DES : T.AD), hours: h[k] })); }
 function guessRoles(name, size = 'mid') {
+  if (/\b(template|page|screen)s?\b/i.test(name) && /wirefram|\bui\b|\bux\b|responsive|mobile|desktop|figma/i.test(name) && lib('web-ui')) return mergeRoles([...(/wirefram/i.test(name) || !/\bui\b/i.test(name) ? libRoles(lib('web-wire') || lib('web-ui'), 1) : []), ...libRoles(lib('web-ui'), 1), ...(/mobile|desktop|responsive/i.test(name) ? [{ title: T.DES, hours: 3 }] : [])]);
+  if (/feedback|amends?|revisions?|changes round|\bround\b/i.test(name)) return [{ title: T.DES, hours: 6 }, { title: T.DD, hours: 2 }];
+  if (/handover|hand-?off/i.test(name)) return [{ title: T.DES, hours: 4 }, { title: T.DD, hours: 1 }];
+  const ms = detect(name).filter(x => lib(x.id)); if (ms.length > 1 && ms.length <= 3) return mergeRoles(ms.flatMap(x => libRoles(lib(x.id), Math.max(1, x.qty || 1))));
   const m = detect(name)[0]; if (m && lib(m.id)) return libRoles(lib(m.id), Math.max(1, m.qty || 1));
   const n = normTxt(name);
   for (const t of S.templates) for (const ph of t.phases) for (const it of ph.items) { const tn = normTxt(it.name); if (tn.length > 5 && (n === tn || n.includes(tn))) { const r = it.lines.filter(l => (l.hours[size] || 0) > 0).map(l => ({ title: l.title, hours: l.hours[size] })); if (r.length) return r; } }
@@ -1305,19 +1327,37 @@ function guessRoles(name, size = 'mid') {
 }
 /* each phase starts with its project template's standard items (exact Born hours for the size) */
 const rolesAt = (lines, size) => mergeRoles(lines.filter(l => (l.hours[size] || 0) > 0).map(l => ({ title: l.title, hours: l.hours[size] })));
-function tplRows(d, size, rows) {
+/* what the brief / call notes rule out */
+const EXCL_CUE = /out of scope|outside (the )?scope|exclud(?!ing gst)|not included|not part of|no longer|was dropped|dropped|client (will )?suppl|supplied by|we will provide|not required|\bno [a-z]+ (redesign|required)/i;
+function exclText(d, ex) {
+  const txt = contextText(d), sents = txt.split(/(?<=[.!?])\s+|\n+/).filter(s => EXCL_CUE.test(s));
+  return [...(ex?.out_of_scope || []).map(x => x.item), ...(ex?.supplied_by_client || []).map(x => x.item), ...sents].join(' · ');
+}
+const EXCL_RULES = [
+  [/develop|\bbuild\b|coding|front-?end|\bcms\b/i, r => { const rs = r.roles || [], tot = rs.reduce((a, x) => a + (+x.hours || 0), 0), dev = rs.filter(x => x.title === T.DEV).reduce((a, x) => a + (+x.hours || 0), 0); return /\bbuild\b|cms|develop|front-?end|launch/i.test(r.name) || (tot > 0 && dev / tot > 0.5); }, 'development'],
+  [/copywrit|\bcopy\b/i, r => /\bcopy\b|copywrit/i.test(r.name) || ((r.roles || []).length > 0 && r.roles.every(x => x.title === T.CW)), 'copywriting'],
+  [/\bqa\b|testing|quality assurance/i, r => /test|\bqa\b/i.test(r.name), 'QA / testing'],
+  [/photograph|photo shoot/i, r => /photo|shoot/i.test(r.name), 'photography'],
+  [/media (buy|plan)/i, r => /media/i.test(r.name), 'media'],
+  [/landing page/i, r => /landing page/i.test(r.name), 'landing page'],
+];
+function excludedBy(r, excl) { if (!excl) return ''; const hit = EXCL_RULES.find(([re, test]) => re.test(excl) && test(r)); return hit ? hit[2] : ''; }
+const OVERLAP_GROUPS = [/workshop|kick ?off|immersion/i, /wirefram/i, /\bui\b|page designs?|visual design|final design|templates?\b/i, /audit/i, /sitemap|journey/i, /handover|hand-?off/i, /feedback|amends?|revisions?|refinement/i, /guidelines/i, /naming/i, /logo|identity/i];
+function tplRows(d, size, rows, excl = '') {
   if (d.useTpl === false) return { rows: [], ext: [] };
   const out = [], ext = [];
   (d.types || []).forEach(id => {
     const w = wt(id), t = w && S.templates.find(x => x.id === w.tpl); if (!t) return;
-    const mine = rows.filter(r => r.phase === w.name || !r.phase).map(r => normTxt(r.name));
     const keys = s => normTxt(s).split(' ').filter(x => x.length > 3 && !/^(session|development|creation|preparation|and|with|the)$/.test(x)).map(x => x.slice(0, 4));
-    const covered = n => mine.some(m => { const a = keys(n), b = new Set(keys(m)); return m === n || m.includes(n) || n.includes(m) || (a.length && a.every(k => b.has(k))); });
+    const listed = rows.filter(r => r.entered && (r.phase === w.name || !r.phase));
+    const covered = n => { const nn = normTxt(n); const hit = listed.find(r => { const m = normTxt(r.name), a = keys(n), b = new Set(keys(r.name)); return m === nn || m.includes(nn) || nn.includes(m) || (a.length && a.every(k => b.has(k))) || OVERLAP_GROUPS.some(g => g.test(n) && g.test(r.name)); }); return hit ? hit.name : ''; };
     t.phases.forEach(ph => {
       ph.items.forEach(it => {
         const n = normTxt(it.name), roles = rolesAt(it.lines, size);
-        if (!roles.length || covered(it.name)) return;
-        out.push({ id: uid(), on: true, tpl: true, tplLines: it.lines, group: ph.name, name: it.name, phase: w.name, phaseSet: true, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, roles, hours: { design: 0, copy: 0, production: 0 } });
+        if (!roles.length) return;
+        const r0 = { name: it.name, roles }, ov = covered(it.name), exw = !ov && excludedBy(r0, excl);
+        const flag = exw ? `Brief excludes ${exw}` : ov ? `Overlaps with your “${ov}”` : listed.length ? 'Template default — not on your list' : '';
+        out.push({ id: uid(), on: !flag, flag, tplFlag: exw ? 'excluded' : ov ? 'overlap' : listed.length ? 'extra' : '', tpl: true, tplLines: it.lines, group: ph.name, name: it.name, phase: w.name, phaseSet: true, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, roles, hours: { design: 0, copy: 0, production: 0 } });
       });
       (ph.ext || []).forEach(x => { const c = x.cost?.[size] || 0; if (c > 0) ext.push(extRow({ name: x.name, group: /research/i.test(x.name) ? 'research' : 'production', cost: c, markup: x.markup ?? S.settings.markup, supplier: x.supplier }, { source: `${t.name} template`, tplCost: x.cost })); });
     });
@@ -1431,6 +1471,7 @@ const TOOL_EXTRACT = { name: 'record_brief', description: 'Record exactly what t
   timing: { type: 'object', properties: { weeks: { ...S_NUM, description: 'Project length in weeks if stated or derivable from dates; null if not stated' }, text: S_STR, lines: S_LINES } },
   budget: { type: 'object', properties: { amount: { ...S_NUM, description: 'AUD ex GST' }, includes_media: { type: ['boolean', 'null'] }, text: S_STR, lines: S_LINES } },
   deliverables: { type: 'array', description: 'One entry per distinct thing the agency must produce. Split different formats/sizes/channels into separate entries. Never merge, never invent.', items: { type: 'object', required: ['name', 'quantity', 'quote', 'lines'], properties: {
+    optional: { type: 'boolean', description: 'true if the client wants this priced separately as an optional add-on, outside the main scope' },
     entered_index: { type: ['integer', 'null'], description: "If this is the same thing as an item on the producer's list, that item's number (E#, just the integer). null if it is not on their list." },
     name: { type: 'string', description: "Short name using the brief's own words, e.g. '48-sheet billboard'" },
     category: { type: 'string', enum: CATS },
@@ -1462,16 +1503,16 @@ const TOOL_CHECK = { name: 'check_reading', description: 'Report anything the ex
 function contextText(d) { return [d.brief?.trim(), d.notes?.trim() ? 'INITIAL CALL NOTES\n' + d.notes.trim() : ''].filter(Boolean).join('\n\n'); }
 const entered = d => parseDelText(d.delText, phaseNames(d));
 function enteredRow(e) {
-  return { id: uid(), on: true, entered: true, name: e.name, phase: e.phase || null, phaseSet: !!e.phase, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, hours: { design: 0, copy: 0, production: 0 } };
+  return { id: uid(), on: true, entered: true, optional: !!e.optional, name: e.name, phase: e.phase || null, phaseSet: !!e.phase, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, hours: { design: 0, copy: 0, production: 0 } };
 }
 /* no AI (or nothing to read): your list, plus anything the keyword scan spots as a suggestion */
 function manualReview(d, reader) {
   const ent = entered(d), txt = contextText(d);
   const base = ent.length || !txt ? null : localReview({ ...d, brief: txt });
   const rows = base ? base.rows : ent.map(enteredRow);
-  if (!base && txt) { const got = new Set(rows.map(r => r.libId).filter(Boolean)); detect(txt).filter(m => !got.has(m.id)).forEach(m => rows.push(rowFromLib(lib(m.id), m.qty, { on: false, missed: true, source: sentenceAt(txt, m.at) }))); }
+  if (!base && txt) { const got = new Set(rows.map(r => r.libId).filter(Boolean)); detect(txt).filter(m => { const L = lib(m.id), cats = new Set(['strategy', ...(d.types || []).flatMap(id => ({ campaign: ['campaign', 'digital'], branding: ['branding'], design: ['design'], production: ['production'], uxui: ['website'] })[id] || [])]); const ex = normTxt(exclText(d)); return !got.has(m.id) && cats.has(L.cat || 'design') && ![L.name, ...L.kw].some(k => normTxt(k).length > 3 && ex.includes(normTxt(k))) && !EXCL_CUE.test(sentenceAt(txt, m.at)) && !rows.some(r => [L.name, ...L.kw].some(k => normTxt(r.name).includes(normTxt(k)))); }).forEach(m => rows.push(rowFromLib(lib(m.id), m.qty, { on: false, missed: true, source: sentenceAt(txt, m.at) }))); }
   const ext = base ? base.ext : detectExt(txt).map(m => extRow(extLib(m.id), { source: sentenceAt(txt, m.at) }));
-  { const ph = phaseNames(d), sz = d.size && d.size !== 'auto' ? d.size : guessSize(+d.budget || signals(txt).budget, rows.length); rows.forEach(r => withRoles(r, ph, sz)); const tp = tplRows(d, sz, rows); rows.unshift(...tp.rows); ext.push(...tp.ext); }
+  { const ph = phaseNames(d), sz = d.size && d.size !== 'auto' ? d.size : guessSize(+d.budget || signals(txt).budget, rows.length); rows.forEach(r => withRoles(r, ph, sz)); const tp = tplRows(d, sz, rows, exclText(d)); rows.unshift(...tp.rows); ext.push(...tp.ext); }
   const sg = signals(txt), type = wt((d.types || [])[0])?.tpl || base?.type || guessType(txt), budget = +d.budget || sg.budget;
   const size = d.size && d.size !== 'auto' ? d.size : guessSize(budget, rows.filter(r => r.on).length);
   return { type, size, types: [...(d.types || [])], phases: phaseNames(d), weeks: +d.weeks || sg.weeks || tpl(type).weeks[size], weeksSource: +d.weeks ? 'Set by you' : sg.weeks ? 'From brief' : 'Template default', budget, rows, ext, team: suggestTeam(type, size, rows), teamReason: '', assumptions: [], ai: false, summary: '', reader };
@@ -1504,12 +1545,13 @@ Where the call notes and the brief disagree, the call notes are more recent. Cit
     return r;
   });
   exd.filter(x => !(Number.isInteger(x.entered_index) && x.entered_index >= 0 && x.entered_index < ent.length)).forEach(x => {
-    rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, name: x.name, libId: null, qty: Math.max(1, Math.round(+x.quantity || 1)), spec: [x.spec, x.quantity_unit ? `${x.quantity} ${x.quantity_unit}` : ''].filter(Boolean).join(' · '), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: false, hours: { design: 4, copy: 0, production: 0 }, assumed: !!x.quantity_assumed, xq: x });
+    rows.push({ id: uid(), on: !ent.length, missed: !!ent.length, optional: !!x.optional, name: x.name, libId: null, qty: Math.max(1, Math.round(+x.quantity || 1)), spec: [x.spec, x.quantity_unit ? `${x.quantity} ${x.quantity_unit}` : ''].filter(Boolean).join(' · '), source: x.quote || '', lines: x.lines || [], verified: citeOK(lines, x.lines, x.quote), auto: false, hours: { design: 4, copy: 0, production: 0 }, assumed: !!x.quantity_assumed, xq: x });
   });
 
   const size0 = d.size && d.size !== 'auto' ? d.size : guessSize(+d.budget || ex.budget?.amount, rows.filter(r => r.on).length);
   rows.forEach(r => withRoles(r, phases, size0));
-  const tp = tplRows(d, size0, rows);
+  const excl = exclText(d, ex), tp = tplRows(d, size0, rows, excl);
+  rows.filter(r => !r.entered).forEach(r => { const e = excludedBy(r, excl); if (e) { r.on = false; r.missed = false; r.flag = `Brief excludes ${e}`; } });
   progress('Estimating hours for each deliverable…');
   const toMap = rows.map((r, i) => [r, i]);
   const libTxt = S.library.map(x => `${x.name} | per ${x.unit} | ${Object.entries(x.tracks).map(([k, v]) => `${v.title || k} ${v.base ? v.base + '+' : ''}${v.per}h/${x.unit}`).join(', ')}`).join('\n');
@@ -1522,14 +1564,19 @@ Where the call notes and the brief disagree, the call notes are more recent. Cit
       index: { type: 'integer' }, phase: { type: 'string', enum: phases.length ? phases : ['Scope'] },
       roles: { type: 'array', items: { type: 'object', required: ['title', 'hours'], properties: { title: { type: 'string', enum: titles() }, hours: { type: 'number' } } } },
       note: S_STR } } },
+    template_check: { type: 'array', description: 'One entry per template item (T#) that should NOT be priced as listed', items: { type: 'object', required: ['index', 'status'], properties: { index: { type: 'integer' }, status: { type: 'string', enum: ['overlap', 'excluded', 'not_needed'] }, reason: S_STR } } },
     costs: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, external_id: { type: ['string', 'null'] }, group: { type: 'string', enum: ['production', 'research', 'media'] } } } } } } };
   const mp = await callAITool(sys, `You are scoping a ${size0} project for ${d.client || 'a client'}.${txtSummary(ex)}\n
 PHASES (one per type of work): ${phases.join(', ')}\n
-DELIVERABLES (index | deliverable | detail | phase if fixed by the producer):\n${toMap.map(([r, i]) => `${i} | ${r.name} | ${r.spec || ''} | ${r.phaseSet ? r.phase : ''}`).join('\n')}\n
+DELIVERABLES (index | deliverable | detail | phase if fixed by the producer):\n${toMap.map(([r, i]) => `${i} | ${r.name}${r.optional ? ' [OPTIONAL ADD-ON]' : ''} | ${r.spec || ''} | ${r.phaseSet ? r.phase : ''}`).join('\n')}\n
 THIRD-PARTY COSTS (index | name):\n${(ex.third_party_costs || []).map((x, i) => `${i} | ${x.name}`).join('\n') || '(none)'}\n
-ALREADY INCLUDED from Born's project templates (do NOT estimate hours again for work these cover):\n${tp.rows.filter(r => r.on).map(r => `${r.phase}: ${r.name} (${r.roles.map(x => x.title + ' ' + x.hours + 'h').join(', ')})`).join('\n') || '(none)'}\n
+TEMPLATE ITEMS proposed by Born's project templates (index | phase: item | hours) — check each against the producer's list, the call notes and the brief:\n${tp.rows.map((r, k) => `T${k} | ${r.phase}: ${r.name} (${r.roles.map(x => x.title + ' ' + x.hours + 'h').join(', ')})`).join('\n') || '(none)'}\n
 REFERENCE — Born's standard hours for a ${size0} project of this type:\n${refTxt || '(none)'}\n
 REFERENCE — Born's per-unit hours for made items:\n${libTxt}\n\nEXTERNAL COST LIBRARY (id | name | group):\n${extTxt}\n
+${+d.budget ? `BUDGET CAP: $${(+d.budget).toLocaleString()} ex GST for the base scope. Estimate honestly — never shrink hours to fit; the producer decides trade-offs.\n` : ''}${excl ? `OUT OF SCOPE / CLIENT-SUPPLIED: ${excl}\nDo not include hours for any of this.\n` : ''}
+Mobile and desktop (or responsive breakpoints) of the same page/template are layouts of ONE template, not separate deliverables — price one responsive template (allow a little for the second breakpoint).
+Items marked optional are add-ons priced separately; estimate them as their own work.
+For each T# template item: report it in template_check if it duplicates something on the producer's list (overlap), is excluded by the call notes or brief (excluded), or falls outside the agreed work when the producer has listed the scope (not_needed). Leave out items that are genuinely needed.
 Deliverables are anything Born delivers — thinking (strategy, insights, a campaign idea, naming, a creative platform), brand work, design, UX/UI, content or production. Most are not physical items.
 For EVERY deliverable index: put it in the phase it belongs to (keep a fixed phase as given), and estimate the hours per role to deliver the whole thing as Born would scope it, using the reference hours wherever they fit. Use only these job titles: ${titles().join(', ')}. Do not include account management — it is added separately. Map each third-party cost to an external_id and group.`, TOOL_EST, 8000);
   const byIdx = {}; (mp.items || []).forEach(m => { byIdx[m.index] = m; });
@@ -1540,6 +1587,7 @@ For EVERY deliverable index: put it in the phase it belongs to (keep a fixed pha
     if (roles.length) { r.roles = mergeRoles(roles); r.auto = true; }
     if (m.note) r.note = m.note;
   });
+  (mp.template_check || []).forEach(c => { const r = tp.rows[c.index]; if (!r || !r.on && r.tplFlag === 'excluded') return; r.on = false; r.tplFlag = c.status; r.flag = c.reason ? `${c.status === 'excluded' ? 'Excluded' : c.status === 'overlap' ? 'Overlaps' : 'Not needed'}: ${c.reason}` : r.flag || 'Flagged by AI'; });
 
   progress('Double-checking against the brief…');
   let ck = { missing: [], corrections: [] };
@@ -1623,17 +1671,18 @@ function addAM(s) {
 function buildScope(d) {
   const rv = d.review, t = tpl(rv.type), size = rv.size, team = rv.team;
   const factor = S.settings.calibrate && d.applyCal !== false ? (rv.calib?.factor || 1) : 1;
-  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: rv.assumptions };
+  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: [...(rv.assumptions || []), ...(rv.overOk && rv.budget ? [`Estimate is over the ${money(rv.budget)} cap — client to approve the variance`] : []), ...rv.rows.filter(r => r.flag === 'Deferred to fit the budget').map(r => `Deferred to fit the budget: ${r.name}`)] };
   if (rv.phases?.length) {
     s.types = rv.types || [];
     const list = rv.phases.map((n, k) => newPhase(n, k)), byName = n => list.find(p => p.name === n) || list[0];
-    rv.rows.filter(r => r.on).forEach(r => deliverableItems(r, team, factor).forEach(it => byName(r.phase).items.push(it)));
+    rv.rows.filter(r => r.on && !r.optional).forEach(r => deliverableItems(r, team, factor).forEach(it => byName(r.phase).items.push(it)));
+    const opts = rv.rows.filter(r => r.on && r.optional).map((r, k) => { const p = newPhase(r.name, list.length + k, { optional: true }); p.items.push(...deliverableItems(r, team, factor)); return p; });
     const media = newPhase(t.mediaPhase || 'Media Buy', list.length, { media: true });
     rv.ext.filter(x => x.on).forEach(x => {
       const it = { id: uid(), libId: null, extId: x.extId, kind: 'ext', name: x.name, qty: 1, lines: [extLine(x)] };
       if (x.group === 'media') media.items.push(it); else if (x.group === 'research') list[0].items.push(it); else (list.find(p => /production/i.test(p.name)) || list[list.length - 1]).items.push(it);
     });
-    s.phases = list.filter(p => p.items.length); if (media.items.length) s.phases.push(media); if (!s.phases.length) s.phases.push(list[0]);
+    s.phases = list.filter(p => p.items.length); if (media.items.length) s.phases.push(media); if (!s.phases.length) s.phases.push(list[0]); s.phases.push(...opts.filter(p => p.items.length));
     s.phases.forEach((p, k) => p.color = PHASE_DOTS[k % PHASE_DOTS.length]);
     addAM(s); s.phases.forEach(p => p.desc = genPhaseDesc(s, p)); s.overview = genOverview(s);
     return s;
@@ -1922,7 +1971,7 @@ function delPreview(d) {
   if (!list.length && Object.values(tc).some(Boolean)) return `<div class="dp">${Object.entries(tc).map(([p, n]) => `<div class="dp-g"><div class="dp-h">${esc(p)}</div><div class="dp-i faint">${n} template items</div></div>`).join('')}</div><p class="hint" style="margin-top:6px">Add your own deliverables on the left — one per line. Put a phase name on its own line to group what follows.</p>`;
   if (!list.length) return '<p class="hint">Each line becomes a deliverable. Put a phase name on its own line (e.g. “Branding”) to group what follows — otherwise each one is placed in the best-fitting phase.</p>';
   const g = {}; list.forEach(x => { const p = x.phase || guessPhase(x.name, ph); (g[p] = g[p] || []).push(x); });
-  return `<div class="dp">${Object.entries(g).map(([p, xs]) => `<div class="dp-g"><div class="dp-h">${esc(p)}${!ph.includes(p) && WORK_TYPES.some(w => w.name === p) ? ' <span class="faint">(added)</span>' : ''}<span class="faint num">${xs.length}</span></div>${tc[p] ? `<div class="dp-i faint">+ ${tc[p]} template items</div>` : ''}${xs.map(x => `<div class="dp-i">${esc(x.name)}</div>`).join('')}</div>`).join('')}</div><p class="hint" style="margin-top:6px">${list.length} deliverable${list.length > 1 ? 's' : ''}. You can move anything between phases on the next step.</p>`;
+  return `<div class="dp">${Object.entries(g).map(([p, xs]) => `<div class="dp-g"><div class="dp-h">${esc(p)}${!ph.includes(p) && WORK_TYPES.some(w => w.name === p) ? ' <span class="faint">(added)</span>' : ''}<span class="faint num">${xs.length}</span></div>${tc[p] ? `<div class="dp-i faint">+ ${tc[p]} template items</div>` : ''}${xs.map(x => `<div class="dp-i">${esc(x.name)}${x.optional ? ' <span class="optb">Optional add-on</span>' : ''}</div>`).join('')}</div>`).join('')}</div><p class="hint" style="margin-top:6px">${list.length} deliverable${list.length > 1 ? 's' : ''}. You can move anything between phases on the next step.</p>`;
 }
 function vNew() {
   const d = draftDefaults(window._draft || (window._draft = { name: '', client: '', brief: '' }));
@@ -2002,7 +2051,7 @@ function phaseRange(s, p, fee, ignoreOverride) {
 }
 function totalsRange(s, t = totals(s)) {
   const ph = s.phases.map((p, i) => phaseRange(s, p, t.phasesClient[i])), g = 1 + (+S.settings.gst || 0) / 100;
-  const c = (+s.contingency || 0) / 100, nLo = ph.reduce((a, x) => a + x[0], 0) - t.disc, nHi = ph.reduce((a, x) => a + x[1], 0) - t.disc;
+  const c = (+s.contingency || 0) / 100, nLo = ph.reduce((a, x, i) => a + (s.phases[i].optional ? 0 : x[0]), 0) - t.disc, nHi = ph.reduce((a, x, i) => a + (s.phases[i].optional ? 0 : x[1]), 0) - t.disc;
   const contLo = c ? roundTo(nLo * c) : 0, contHi = c ? roundTo(nHi * c) : 0, lo = nLo + contLo, hi = nHi + contHi;
   return { ph, lo, hi, contLo, contHi, loInc: lo * g, hiInc: hi * g, gstLo: lo * (g - 1), gstHi: hi * (g - 1), subLo: lo + t.disc, subHi: hi + t.disc };
 }
@@ -2016,12 +2065,22 @@ function stepper(active) {
 
 /* ---- step 2: confirm the scope ---- */
 const rvHours = r => r.roles ? r.roles.reduce((a, x) => a + (+x.hours || 0), 0) : TRACKS.reduce((a, [k]) => a + (+r.hours[k] || 0), 0);
-function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
+function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { opt: t.optSub, optN: t.optCount, cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
+/* over the cap: show the variance and let the producer choose what gives */
+const rowCost = r => { const am = 1 + (+S.settings.amPct || 0) / 100, c = 1 + (+S.settings.contingency || 0) / 100; return (r.roles || []).reduce((a, x) => a + (+x.hours || 0) * (+personFor(x.title)?.rate || 0), 0) * am * c; };
+function varianceHTML(d) {
+  const rv = d.review, b = +rv.budget, e = rvEstimate(d); if (!b || !e || e.ex <= b || !rv.phases) return '';
+  const over = e.ex - b;
+  if (rv.overOk) return `<div class="var ok"><i class="fa-solid fa-circle-check"></i><span><b>${money(over)} over the ${money(b)} cap</b> — marked for the client to approve.</span><span class="grow"></span><button class="linkbtn" data-act="rvoverok">Undo</button></div>`;
+  const cands = rv.rows.filter(r => r.on && !r.optional && r.roles).map(r => ({ r, c: rowCost(r) })).sort((x, y) => (x.r.entered - y.r.entered) || y.c - x.c).slice(0, 6);
+  return `<div class="var"><div class="var-h"><i class="fa-solid fa-scale-unbalanced"></i><div><b>${money(over)} over the ${money(b)} cap</b> (${Math.round(over / b * 100)}%)<div class="hint">Decide what to defer, make optional or trim before this goes to the client — nothing is cut automatically.</div></div><span class="grow"></span><button class="btn sm" data-act="rvoverok">Keep it — client to approve</button></div>
+    <div class="var-list">${cands.map(({ r, c }) => `<div class="var-it"><span class="grow">${esc(r.name)} <span class="faint">· ${esc(r.phase || '')}${r.tpl ? ' · template' : ''}</span></span><span class="num faint">≈ ${money(c)}</span><button class="linkbtn" data-act="rvdefer" data-id="${r.id}">Defer</button><button class="linkbtn" data-act="rvopt" data-id="${r.id}">Make optional</button></div>`).join('')}</div></div>`;
+}
 function rvFooterHTML(d) {
   const e = rvEstimate(d), b = d.review.budget;
-  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST${e.cont ? ` · incl. ${money(e.cont)} contingency` : ''}</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
+  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST${e.cont ? ` · incl. ${money(e.cont)} contingency` : ''}${e.optN ? ` · + ${money(e.opt)} optional` : ''}</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
 }
-function rvFooterUpdate() { const el = $('#rvFoot'); if (el && window._draft?.review) el.innerHTML = rvFooterHTML(window._draft); }
+function rvFooterUpdate() { const el = $('#rvFoot'); if (el && window._draft?.review) el.innerHTML = rvFooterHTML(window._draft); const v = $('#rvVar'); if (v && window._draft?.review) v.innerHTML = varianceHTML(window._draft); }
 function vReview(d) {
   const rv = d.review, t = tpl(rv.type);
   const on = rv.rows.filter(r => !r.missed || r.on), missed = rv.rows.filter(r => r.missed && !r.on);
@@ -2036,6 +2095,7 @@ function vReview(d) {
           <div class="rv-src ${r.source && !r.verified ? 'bad' : ''}">${r.spec ? `<span>${esc(r.spec)}</span>` : ''}${r.tpl ? `<span class="tplb">Template · ${esc(r.group || '')}</span>` : r.source || !r.entered ? '' : '<span><i class="fa-solid fa-user-pen"></i> Your list</span>'}${r.source ? `<span class="q" ${r.lines?.length ? `data-act="rvline" data-l="${r.lines[0]}"` : ''}>${r.verified ? '<i class="fa-solid fa-quote-left"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>Not found in brief: '}${esc(r.source)}${r.lines?.length ? ` <b class="lref">L${r.lines.join(', L')}</b>` : ''}</span>` : r.entered || r.tpl ? '' : '<span>Added manually</span>'}</div>
           ${r.briefQty && r.briefQty !== r.qty ? `<div class="rv-flag"><i class="fa-solid fa-scale-unbalanced"></i>You have ${r.qty}, the brief says ${r.briefQty} <button class="linkbtn" data-act="rvuseq" data-id="${r.id}">Use ${r.briefQty}</button></div>` : ''}          ${r.flag ? `<div class="rv-flag"><i class="fa-solid fa-magnifying-glass"></i>${esc(r.flag)}</div>` : ''}${r.assumed ? '<div class="rv-flag"><i class="fa-regular fa-circle-question"></i>Quantity not stated in the brief — please confirm</div>' : ''}</div>
         ${r.roles ? `<select class="mini-sel" data-rvrow="${r.id}" data-k="phase" title="Phase">${(rv.phases || []).map(n => `<option ${n === r.phase ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<div class="stepper-n"><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="-1">−</button><b class="num">${r.qty}</b><button class="mini" data-act="rvqty" data-id="${r.id}" data-d="1">+</button><span class="faint">${esc(unitLabel(u, r.qty))}</span></div>`}
+        ${r.roles ? `<button class="opt-chip ${r.optional ? 'on' : ''}" data-act="rvopt" data-id="${r.id}" title="${r.optional ? 'Move back into the base scope' : 'Price separately as an optional add-on'}">${r.optional ? 'Optional add-on' : 'Base'}</button>` : ''}
         <span class="hchip num" title="${r.roles ? r.roles.map(x => `${x.title} ${x.hours}h`).join(' · ') : TRACKS.map(([k, l]) => `${l} ${r.hours[k] || 0}h`).join(' · ')}">${hrs(rvHours(r))}</span>
         <button class="ib" data-act="rvopen" data-id="${r.id}" title="Adjust hours & match"><i class="fa-solid fa-sliders"></i></button>
         <button class="ib del" data-act="rvdelrow" data-id="${r.id}" title="Remove"><i class="fa-solid fa-xmark"></i></button>
@@ -2066,7 +2126,8 @@ function vReview(d) {
     </section>
 
     <section class="rv-sec"><div class="rv-h"><h3>Deliverables</h3><span class="hint">${on.filter(r => r.on).length} included${unverified ? ` · <span style="color:var(--danger)">${unverified} to check</span>` : ''}</span><span class="grow"></span><button class="btn sm" data-act="rvaddrow"><i class="fa-solid fa-plus"></i>Add deliverable</button></div>
-      ${rv.phases ? rv.phases.map(n => { const rs = on.filter(r => r.phase === n); return `<div class="rv-phase"><div class="rv-ph-h"><b>${esc(n)}</b><span class="faint num">${hrs(rs.filter(r => r.on).reduce((a, r) => a + rvHours(r), 0))}</span><span class="grow"></span><button class="linkbtn" data-act="rvaddrow" data-ph="${esc(n)}">+ Add to ${esc(n)}</button></div><div class="rv-list">${rs.map(row).join('') || '<p class="hint" style="padding:12px 14px">Nothing in this phase yet — it’s left off unless you add something.</p>'}</div></div>`; }).join('') : `<div class="rv-list">${on.map(row).join('') || '<p class="hint" style="padding:14px">No deliverables found — add them here.</p>'}</div>`}
+      <div id="rvVar">${varianceHTML(d)}</div>
+      ${rv.phases ? rv.phases.map(n => { const rs = on.filter(r => r.phase === n).sort((a, b) => (!!a.tpl - !!b.tpl) || (!b.on - !a.on)); return `<div class="rv-phase"><div class="rv-ph-h"><b>${esc(n)}</b><span class="faint num">${hrs(rs.filter(r => r.on).reduce((a, r) => a + rvHours(r), 0))}</span><span class="grow"></span><button class="linkbtn" data-act="rvaddrow" data-ph="${esc(n)}">+ Add to ${esc(n)}</button></div><div class="rv-list">${rs.map(row).join('') || '<p class="hint" style="padding:12px 14px">Nothing in this phase yet — it’s left off unless you add something.</p>'}</div></div>`; }).join('') : `<div class="rv-list">${on.map(row).join('') || '<p class="hint" style="padding:14px">No deliverables found — add them here.</p>'}</div>`}
       ${(rv.excluded || []).length ? `<div class="rv-excl"><div class="lbl">Not included</div>${rv.excluded.map(x => `<span class="tag" title="${esc(x.quote || '')}"><i class="fa-solid fa-ban"></i>${esc(x.why)}: ${esc(x.item)}</span>`).join('')}</div>` : ''}
       ${missed.length ? `<div class="rv-missed"><div class="lbl">${rv.fromList ? 'In the brief but not on your list — add?' : 'Also mentioned in the brief'}</div>${missed.map(r => `<button class="sugg" data-act="rvinclude" data-id="${r.id}" title="${esc(r.source)}"><i class="fa-solid fa-plus"></i>${esc(r.name)}${r.qty > 1 ? ' ×' + r.qty : ''}</button>`).join('')}</div>` : ''}
     </section>
@@ -2158,12 +2219,13 @@ function revViewModal(id) {
 function sowHTML(s, split) {
   const t = totals(s), st = S.settings, rg = rangeOn(s) ? totalsRange(s, t) : null; let n = 0;
   const cl = client(s.clientId), co = cl ? { name: cl.legal || cl.name, address: cl.address, abn: cl.abn } : (s.clientCo || {});
-  const phases = s.phases.map((p, i) => {
-    const label = st.sowNumber && !p.media ? `Phase ${WORDS[n++] || n}: ${p.name}` : p.name;
+  const phRow = (p, i, opt) => {
+    const label = opt ? p.name : st.sowNumber && !p.media ? `Phase ${WORDS[n++] || n}: ${p.name}` : p.name;
     const items = clientItems(p).map(it => it.name + (it.qty > 1 ? ` x ${it.qty}${it.unit ? ' ' + it.unit + (/s$/.test(it.unit) ? '' : 's') : ''}` : ''));
     if (st.sowAM && p.items.some(i => i.kind === 'am' || i.kind === 'wip')) items.push('Account management & WIP meetings');
     return `<div class="sow-ph"><div class="l"><div class="pn">${esc(label)}</div>${st.sowDesc && p.desc ? `<div class="pd">${esc(p.desc)}</div>` : ''}${items.length ? `<ul class="sil">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div><div class="sfee">${rg && p.ranged ? `${money2(rg.ph[i][0])} – ${money2(rg.ph[i][1])}` : money2(t.phasesClient[i])}</div></div>`;
-  }).join('');
+  };
+  const phases = s.phases.map((p, i) => p.optional ? '' : phRow(p, i)).join('') + (t.optCount ? `<div class="sow-opt-h">Optional add-ons<span>Priced separately — not included in the total</span></div>` + s.phases.map((p, i) => p.optional ? phRow(p, i, true) : '').join('') : '');
   const top = `<div class="sow-top"><div class="sow-logo">${logoHTML()}</div><div class="sow-title"><b>Scope of Work</b><span>${(s.rev || 1) > 1 ? `Rev ${s.rev} · ` : ''}${fmtDate(s._printDate || Date.now())}</span></div></div>
   <div class="sow-parties"><div>${esc(co.name || s.client || '')}${co.address ? '\n' + esc(co.address) : ''}${co.abn ? '\n' + esc(co.abn) : ''}</div><div>${esc(st.company)}\n${esc(st.address)}\n${esc(st.abn)}</div></div>
   <div class="sow-head"><span>${esc(s.name)}</span><span>Fee</span></div>
@@ -2352,6 +2414,7 @@ function phaseHTML(s, p, i) {
       <span class="ph-tools"><button class="ib" data-act="phmove" ${A({ pid: p.id, d: -1 })} title="Move up"><i class="fa-solid fa-arrow-up"></i></button><button class="ib" data-act="phmove" ${A({ pid: p.id, d: 1 })} title="Move down"><i class="fa-solid fa-arrow-down"></i></button><button class="ib" data-act="aiask" data-q="Look at the ${esc(p.name)} phase. Is anything missing or over/under-scoped for this brief?" title="Ask AI about this phase"><i class="fa-solid fa-wand-magic-sparkles"></i></button><button class="ib del" data-act="phdel" ${A({ pid: p.id })} title="Delete phase"><i class="fa-regular fa-trash-can"></i></button></span>
       <span class="grow"></span>
       <span class="ph-hrs num faint" data-t="phh-${p.id}"></span>
+      <button class="rng-tog ${p.optional ? 'on' : ''}" data-act="phopt" data-pid="${p.id}" title="${p.optional ? 'Include this phase in the total' : 'Price this phase as an optional add-on, outside the total'}"><i class="fa-solid fa-circle-plus"></i>${p.optional ? 'Optional add-on' : 'In total'}</button>
       <button class="rng-tog ${p.ranged ? 'on' : ''}" data-act="phrange" data-pid="${p.id}" title="${p.ranged ? 'Back to a fixed price for this phase' : 'Quote this phase as a price range'}"><i class="fa-solid fa-arrows-left-right"></i>${p.ranged ? 'Range' : 'Fixed'}</button>
       <span class="hov fee"><b class="num" data-t="ph-${p.id}"></b>${isNum(p.override) ? '<i class="fa-solid fa-lock lockic"></i>' : ''}
         <div class="pop pop-r"><div class="pop-h">${esc(p.name)}</div><div data-t="phpop-${p.id}"></div><div class="div"></div>
@@ -3021,6 +3084,7 @@ const ACT = {
   rvline: a => { const el = document.getElementById('bl-' + a.dataset.l); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },
   revsave: () => revSaveModal(),
   revview: a => revViewModal(a.dataset.id),
+  phopt: a => { const p = findPhase(a.dataset.pid); histMark(); p.optional = !p.optional; touch(); render(); toast(p.optional ? `${p.name} is now an optional add-on, priced outside the total` : `${p.name} is back in the total`); },
   phrange: a => { const p = findPhase(a.dataset.pid); histMark(); p.ranged = !p.ranged; touch(); render(); toast(p.ranged ? `${p.name} quoted as a range` : `${p.name} back to a fixed price`); },
   rngall: a => {
     const p = findPhase(a.dataset.pid), lo = +(document.querySelector(`[data-rng-lo="${p.id}"]`)?.value || 0), hi = +(document.querySelector(`[data-rng-hi="${p.id}"]`)?.value || 0); UI.rlo = lo; UI.rhi = hi; saveUI(); histMark();
@@ -3057,6 +3121,9 @@ const ACT = {
   rvback: () => { window._draft.review = null; render(); },
   build: buildFromDraft,
   rvaddrow: a => { const rv = window._draft.review; rv.rows.push({ id: uid(), on: true, name: 'New deliverable', libId: null, qty: 1, spec: '', source: '', verified: true, auto: false, hours: { design: 2, copy: 0, production: 0 }, ...(rv.phases ? { phase: a?.dataset?.ph || rv.phases[0], phaseSet: true, roles: [{ title: T.DES, hours: 4 }] } : {}) }); render(); setTimeout(() => { const n = [...document.querySelectorAll('.rv-name')].find(x => x.value === 'New deliverable'); n?.select(); }, 30); },
+  rvopt: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.optional = !r.optional; r.on = true; render(); },
+  rvdefer: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.on = false; r.flag = 'Deferred to fit the budget'; render(); },
+  rvoverok: () => { const rv = window._draft.review; rv.overOk = !rv.overOk; render(); },
   rvroleadd: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.roles.push({ title: T.DES, hours: 2 }); r.auto = false; render(); },
   rvroledel: a => { const r = window._draft.review.rows.find(x => x.id === a.dataset.id); r.roles.splice(+a.dataset.i, 1); r.auto = false; render(); },
   rvwt: a => { const rv = window._draft.review, w = wt(a.dataset.id), has = rv.types.includes(w.id);
