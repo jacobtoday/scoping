@@ -225,6 +225,7 @@ table.est{width:100%;border-collapse:collapse;min-width:760px}
 .sow-ph .sil li::marker{color:#999}
 .sow-ph .sfee{font-size:8.6pt;font-weight:600;padding-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.45}
 .sow-opt-h{margin:14px 0 2px;padding-top:8px;border-top:0.5pt solid #000;font-size:8.6pt;font-weight:600}.sow-opt-h span{font-weight:400;color:#808080;margin-left:8px}
+.sow-alw{font-size:6.6pt;color:#808080;margin-top:3px}.sfee small{display:block;font-size:5.6pt;color:#808080;font-weight:400;text-align:right}
 .sow-note{margin:22px 0 16px;font-size:4.3pt;line-height:1.5;color:#808080}
 .sow-tot{border-top:1.2px solid #111;font-variant-numeric:tabular-nums}
 .sow-tot div{display:flex;justify-content:flex-end;gap:0;padding:6px 0}
@@ -528,6 +529,9 @@ table.lib td:first-child{min-width:250px}table.lib td.n{width:56px}table.lib td.
 .var-list{margin-top:8px;border-top:1px solid rgba(0,0,0,.06)}.var-it{display:flex;gap:12px;align-items:center;padding:6px 0 0 24px}
 .tag.warn{background:var(--warning-bg);color:var(--warning)}.qs-note{display:block;font-size:11.5px;color:var(--t3);margin:-2px 0 4px 4px}
 .qs-x{opacity:.65;text-decoration:line-through;text-decoration-color:var(--t4)}.sugg.qs-c{border-style:dashed}
+.prov{background:var(--info-bg);color:var(--info);border-radius:5px;padding:1px 6px;font-size:10.5px;margin-left:6px;white-space:nowrap}
+.pend{background:var(--warning-bg);color:var(--warning);border-radius:5px;padding:1px 6px;font-size:10.5px;margin-left:6px;white-space:nowrap}
+.rv-alw{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 14px 12px 50px;font-size:12.5px}.rv-alw .money-in input{width:90px}
 .rv-phase{margin-bottom:14px}.tplb{background:var(--bg-soft);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--t2)}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
 .rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
 .linkbtn{color:var(--t2)}
@@ -1178,6 +1182,29 @@ function revConflicts(s) {
   s.phases.forEach(p => clientItems(p).forEach(i => { const p2 = parseRevision(i.name) || (/amends?\s*\((\d+) rounds?\)/i.exec(i.name) && { rounds: +RegExp.$1, per: null }); if (p2 && !same(p2) && !(s.feedback.source === 'list' && normTxt(i.name) === normTxt(p2.phrase))) out.push({ where: `${p.name} deliverables`, text: i.name }); }));
   return out;
 }
+/* ---- provisional supplier allowances ("$18,000–$24,000 ex GST supplier allowance") ---- */
+const ALLOW_CTX = /allowance|provisional|supplier|third[- ]party|production cost|pass[- ]through/i;
+const AMT = '\\$?\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?';
+const ALLOW_RNG = new RegExp(AMT + '\\s*(?:–|—|-|to)\\s*' + AMT, 'i');
+function parseAllowance(text) {
+  const t = String(text || ''); if (!ALLOW_CTX.test(t)) return null;
+  const m = t.match(ALLOW_RNG); if (!m) return null;
+  const n = (v, k) => parseFloat(v.replace(/,/g, '')) * (k ? 1e3 : 1), lo = n(m[1], m[2]), hi = n(m[3], m[4]);
+  if (!(lo >= 500 && hi >= lo)) return null;
+  return { lo, hi, mgmt: /management|producer|production management|born (time|fee)/i.test(t) };
+}
+function allowanceAssumptions(d) {
+  return sentences(contextText(d)).filter(x => /usage|licen|location|approv|talent|travel|weather|crew|permit/i.test(x) && /shoot|supplier|allowance|photograph|video|production|film/i.test(x)).slice(0, 4);
+}
+function allowanceName(line) {
+  const nm = String(line).split(/\s*(?:[:—–]|\s-\s)\s*(?=.*(?:provisional|supplier|allowance|\$))/i)[0].replace(ALLOW_RNG, '').replace(/\b(provisional|supplier|allowance|ex gst|plus born.*)$/ig, '').trim();
+  return nm && nm.length < 60 ? nm.charAt(0).toUpperCase() + nm.slice(1) : 'Supplier allowance';
+}
+function allowanceRow(d, src, opt) {
+  const a = parseAllowance(src); if (!a) return null;
+  return { id: uid(), on: true, optional: !!opt, name: allowanceName(src), libId: null, qty: 1, spec: '', source: src.length < 220 ? src : '', lines: [], verified: true, auto: false, roles: [], hours: { design: 0, copy: 0, production: 0 },
+    allowance: { lo: a.lo, hi: a.hi, assumptions: allowanceAssumptions(d), mgmtFee: null } };
+}
 function signals(text) {
   const t = String(text || ''); let budget = null, weeks = null;
   const b = t.match(/budget[^$\d]{0,40}\$?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?/i) || t.match(/\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m)?[^.\n]{0,30}budget/i);
@@ -1257,7 +1284,7 @@ function learnedSplit() {
 }
 
 /* ---------------- copy (built-in) ---------------- */
-const lcFirst = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+const lcFirst = s => /^[A-Z][a-z]/.test(s) && !/^Born\b/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
 const joinList = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const clientItems = p => { const seen = new Set(); return p.items.filter(i => i.kind !== 'am' && i.kind !== 'wip' && !seen.has(i.name.toLowerCase()) && seen.add(i.name.toLowerCase())); };
 function genPhaseDesc(s, p, v = 0) {
@@ -1418,6 +1445,7 @@ function tplRows(d, size, rows, excl = '') {
   return { rows: out, ext };
 }
 function withRoles(r, phases, size) {
+  if (r.allowance) { r.roles = []; if (!r.phase || !phases.includes(r.phase)) r.phase = phases.find(p => /production/i.test(p)) || phases[0]; return r; }
   if (!r.roles) r.roles = mergeRoles(r.libId && lib(r.libId) ? libRoles(lib(r.libId), r.qty || 1) : guessRoles(r.name + ' ' + (r.spec || ''), size));
   if (!r.phase || !phases.includes(r.phase)) r.phase = guessPhase(r.name + ' ' + (r.spec || ''), phases);
   return r;
@@ -1555,14 +1583,15 @@ const TOOL_CHECK = { name: 'check_reading', description: 'Report anything the ex
 /* the text the AI reads: brief first, then the initial call notes */
 function contextText(d) { return [d.brief?.trim(), d.notes?.trim() ? 'INITIAL CALL NOTES\n' + d.notes.trim() : ''].filter(Boolean).join('\n\n'); }
 const entered = d => parseDelText(d.delText, phaseNames(d));
-function enteredRow(e) {
+function enteredRow(e, d) {
+  if (parseAllowance(e.name)) { const r = allowanceRow(d || window._draft || {}, e.name, e.optional); if (r) return { ...r, entered: true, phase: e.phase || null, phaseSet: !!e.phase }; }
   return { id: uid(), on: true, entered: true, optional: !!e.optional, name: e.name, phase: e.phase || null, phaseSet: !!e.phase, libId: null, qty: 1, spec: '', source: '', lines: [], verified: true, auto: true, hours: { design: 0, copy: 0, production: 0 } };
 }
 /* no AI (or nothing to read): your list, plus anything the keyword scan spots as a suggestion */
 function manualReview(d, reader) {
   const ent = entered(d), txt = contextText(d);
   const base = ent.length || !txt ? null : localReview({ ...d, brief: txt });
-  const rows = base ? base.rows : ent.map(enteredRow);
+  const rows = base ? base.rows : ent.map(e => enteredRow(e, d));
   if (!base && txt) { const got = new Set(rows.map(r => r.libId).filter(Boolean)); detect(txt).filter(m => { const L = lib(m.id), cats = new Set(['strategy', ...(d.types || []).flatMap(id => ({ campaign: ['campaign', 'digital'], branding: ['branding'], design: ['design'], production: ['production'], uxui: ['website'] })[id] || [])]); const ex = normTxt(exclText(d)); return !got.has(m.id) && cats.has(L.cat || 'design') && ![L.name, ...L.kw].some(k => normTxt(k).length > 3 && ex.includes(normTxt(k))) && !EXCL_CUE.test(sentenceAt(txt, m.at)) && !rows.some(r => [L.name, ...L.kw].some(k => normTxt(r.name).includes(normTxt(k)))); }).forEach(m => rows.push(rowFromLib(lib(m.id), m.qty, { on: false, missed: true, source: sentenceAt(txt, m.at) }))); }
   const ext = base ? base.ext : detectExt(txt).map(m => extRow(extLib(m.id), { source: sentenceAt(txt, m.at) }));
   { const ph = phaseNames(d), sz = d.size && d.size !== 'auto' ? d.size : guessSize(+d.budget || signals(txt).budget, rows.length); rows.forEach(r => withRoles(r, ph, sz)); const tp = tplRows(d, sz, rows, exclText(d)); rows.unshift(...tp.rows); ext.push(...tp.ext); }
@@ -1592,7 +1621,7 @@ Where the call notes and the brief disagree, the call notes are more recent. Cit
 
   /* your items first (always included), then suggestions from the text */
   const rows = ent.map((e, i) => {
-    const r = enteredRow(e), m = exd.filter(x => x.entered_index === i);
+    const r = enteredRow(e, d), m = exd.filter(x => x.entered_index === i);
     if (m.length) { const x = m[0]; r.spec = r.spec || [...new Set(m.map(y => y.spec).filter(Boolean))].join(' · '); r.source = x.quote || ''; r.lines = [...new Set(m.flatMap(y => y.lines || []))]; r.verified = citeOK(lines, x.lines, x.quote); r.found = x; }
     else if (hasText) r.flag = 'Not mentioned in the brief or call notes — check it’s still needed';
     return r;
@@ -1606,7 +1635,7 @@ Where the call notes and the brief disagree, the call notes are more recent. Cit
   const excl = exclText(d, ex), tp = tplRows(d, size0, rows, excl);
   rows.filter(r => !r.entered).forEach(r => { const e = excludedBy(r, excl); if (e) { r.on = false; r.missed = false; r.flag = `Brief excludes ${e}`; } });
   progress('Estimating hours for each deliverable…');
-  const toMap = rows.map((r, i) => [r, i]);
+  const toMap = rows.map((r, i) => [r, i]).filter(([r]) => !r.allowance);
   const libTxt = S.library.map(x => `${x.name} | per ${x.unit} | ${Object.entries(x.tracks).map(([k, v]) => `${v.title || k} ${v.base ? v.base + '+' : ''}${v.per}h/${x.unit}`).join(', ')}`).join('\n');
   const refTpl = [...new Set((d.types || []).map(id => wt(id)?.tpl).filter(Boolean))].map(id => tpl(id));
   const refTxt = refTpl.map(t => t.phases.map(ph => ph.items.map(it => `${it.name}: ${it.lines.filter(l => (l.hours[size0] || 0) > 0).map(l => `${l.title} ${l.hours[size0]}h`).join(', ')}`).filter(x => /\d/.test(x)).join('\n')).join('\n')).join('\n');
@@ -1706,7 +1735,7 @@ function addAM(s) {
   const st = S.settings, pct = (+st.amPct || 0) / 100, team = s.team;
   const keepWho = s.phases.map(p => ({ am: p.items.find(i => i.kind === 'am')?.lines[0]?.personId, wip: p.items.find(i => i.kind === 'wip')?.lines[0]?.personId }));
   s.phases.forEach(p => p.items = p.items.filter(i => i.kind !== 'am' && i.kind !== 'wip'));
-  const hrsBy = s.phases.map(phaseWorkHours), tot = hrsBy.reduce((a, b) => a + b, 0) || 1, W = Math.max(0, Math.round(+s.weeks || 0));
+  const hrsBy = s.phases.map(p => p.noAM ? 0 : phaseWorkHours(p)), tot = hrsBy.reduce((a, b) => a + b, 0) || 1, W = Math.max(0, Math.round(+s.weeks || 0));
   const raw = hrsBy.map(h => h > 0 ? W * h / tot : 0), wk = raw.map(Math.floor);
   let left = W - wk.reduce((a, b) => a + b, 0);
   raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && hrsBy[i] > 0) { wk[i]++; left--; } });
@@ -1715,6 +1744,7 @@ function addAM(s) {
   s.phases.forEach((p, i) => {
     const ln = intLine(st.amTitle, 1, team);
     if (keepWho[i]?.am && person(keepWho[i].am).id) ln.personId = keepWho[i].am;
+    if (p.noAM) return;
     if (byFee) { const r = lineRate(ln); if (feeBy[i] > 0 && r > 0) { ln.hours = Math.max(0.5, r05(feeBy[i] * pct / r)); p.items.push({ id: uid(), libId: null, kind: 'am', name: 'Account management', qty: 1, lines: [ln] }); } }
     else { ln.hours = r05(Math.max(+st.amMin || 0.5, hrsBy[i] * pct)); p.items.push({ id: uid(), libId: null, kind: 'am', name: 'Account management', qty: 1, lines: [ln] }); }
     if (wk[i] > 0 && +st.wipHours > 0) p.items.push({ id: uid(), libId: null, kind: 'wip', name: `Weekly WIP meetings (${wk[i]} week${wk[i] > 1 ? 's' : ''})`, qty: wk[i], lines: [intLine(st.amTitle, wk[i] * st.wipHours, team)] });
@@ -1724,12 +1754,21 @@ function addAM(s) {
 function buildScope(d) {
   const rv = d.review, t = tpl(rv.type), size = rv.size, team = rv.team;
   const factor = S.settings.calibrate && d.applyCal !== false ? (rv.calib?.factor || 1) : 1;
-  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, feedback: rv.feedback || detectFeedback(d, rv.rows) || undefined, notesDefault: S.settings.notes, assumptions: [...(rv.assumptions || []), ...(rv.overOk && rv.budget ? [`Estimate is over the ${money(rv.budget)} cap — client to approve the variance`] : []), ...rv.rows.filter(r => r.flag === 'Deferred to fit the budget').map(r => `Deferred to fit the budget: ${r.name}`)] };
+  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, allowances: rv.rows.filter(r => r.on && r.allowance).map(r => ({ name: r.name, lo: r.allowance.lo, hi: r.allowance.hi, optional: !!r.optional })), feedback: rv.feedback || detectFeedback(d, rv.rows) || undefined, notesDefault: S.settings.notes, assumptions: [...(rv.assumptions || []), ...(rv.overOk && rv.budget ? [`Estimate is over the ${money(rv.budget)} cap — client to approve the variance`] : []), ...rv.rows.filter(r => r.flag === 'Deferred to fit the budget').map(r => `Deferred to fit the budget: ${r.name}`)] };
   if (rv.phases?.length) {
     s.types = rv.types || [];
     const list = rv.phases.map((n, k) => newPhase(n, k)), byName = n => list.find(p => p.name === n) || list[0];
     rv.rows.filter(r => r.on && !r.optional).forEach(r => deliverableItems(r, team, factor).forEach(it => byName(r.phase).items.push(it)));
-    const opts = rv.rows.filter(r => r.on && r.optional).map((r, k) => { const p = newPhase(r.name, list.length + k, { optional: true }); p.items.push(...deliverableItems(r, team, factor)); return p; });
+    const allowPhase = (r, k, optional) => {
+      const a = r.allowance, p = newPhase(r.name, list.length + k, { optional, ranged: true, noAM: true, allowance: { lo: a.lo, hi: a.hi, assumptions: [...(a.assumptions || [])] } });
+      p.items.push({ id: uid(), libId: null, kind: 'ext', name: 'Supplier allowance (provisional)', qty: 1, rLo: a.lo, rHi: a.hi, lines: [{ ...extLine({ supplier: 'Supplier — to be quoted', cost: a.lo, markup: 0 }), costLo: a.lo, costHi: a.hi, provisional: true }] });
+      const fee = +a.mgmtFee || 0, ln = intLine(S.settings.amTitle, 0, team); ln.hours = 0;
+      if (fee > 0) { const rate = lineRate(ln) || 250; ln.hours = Math.round(fee / rate * 100) / 100; ln.rate = fee / ln.hours; }
+      p.items.push({ id: uid(), libId: null, kind: 'core', name: 'Born production management', qty: 1, pending: !(fee > 0), lines: [ln] });
+      return p;
+    };
+    const opts = rv.rows.filter(r => r.on && r.optional).map((r, k) => { if (r.allowance) return allowPhase(r, k, true); const p = newPhase(r.name, list.length + k, { optional: true }); p.items.push(...deliverableItems(r, team, factor)); return p; });
+    rv.rows.filter(r => r.on && !r.optional && r.allowance).forEach((r, k) => opts.push(allowPhase(r, k, false)));
     const media = newPhase(t.mediaPhase || 'Media Buy', list.length, { media: true });
     rv.ext.filter(x => x.on).forEach(x => {
       const it = { id: uid(), libId: null, extId: x.extId, kind: 'ext', name: x.name, qty: 1, lines: [extLine(x)] };
@@ -2113,7 +2152,14 @@ function highlightBrief(brief, rows) {
    FLOW — Brief → Confirm → Refine → Send
    ========================================================== */
 /* ---- optional price range ---- */
-const rangeOn = s => !!s?.phases?.some(p => p.ranged);
+const rangeOn = s => !!s?.phases?.some(p => p.ranged && !p.optional);
+/* an allowance phase: the provisional supplier range plus Born's management (pending when unpriced) */
+function allowanceState(p) {
+  const it = p.items.find(i => i.lines.some(l => l.provisional)); if (!it) return null;
+  const l = it.lines.find(x => x.provisional), mg = p.items.find(i => i.name === 'Born production management' || i.pending);
+  return { lo: +l.costLo || 0, hi: +l.costHi || 0, pending: !mg || (mg.pending && !itemHours(mg)), assumptions: p.allowance?.assumptions || [] };
+}
+const anyRanged = s => !!s?.phases?.some(p => p.ranged);
 function groupRange(its) { const f = its[0], c = its.reduce((a, i) => a + itemClient(i), 0); return isNum(f.rLo) && isNum(f.rHi) ? [Math.min(+f.rLo, +f.rHi), Math.max(+f.rLo, +f.rHi)] : [c, c]; }
 /* phase range = its own override, else the sum of item ranges (items without one count at their fixed price),
    scaled for any locked fee, contingency and rounding */
@@ -2142,20 +2188,20 @@ function stepper(active) {
 
 /* ---- step 2: confirm the scope ---- */
 const rvHours = r => r.roles ? r.roles.reduce((a, x) => a + (+x.hours || 0), 0) : TRACKS.reduce((a, [k]) => a + (+r.hours[k] || 0), 0);
-function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s); return { opt: t.optSub, optN: t.optCount, cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
+function rvEstimate(d) { try { const s = buildScope(d); const t = totals(s), rg = anyRanged(s) ? totalsRange(s, t) : null, oLo = s.phases.reduce((a, p, i) => a + (p.optional ? (rg ? rg.ph[i][0] : t.phasesClient[i]) : 0), 0), oHi = s.phases.reduce((a, p, i) => a + (p.optional ? (rg ? rg.ph[i][1] : t.phasesClient[i]) : 0), 0); return { optLo: oLo, optHi: oHi, optPending: s.phases.some(p => p.optional && allowanceState(p)?.pending), opt: t.optSub, optN: t.optCount, cont: t.cont, ex: t.ex, hours: t.hours, margin: t.marginPct, weeks: s.weeks, phases: s.phases.length }; } catch (e) { return null; } }
 /* over the cap: show the variance and let the producer choose what gives */
 const rowCost = r => { const am = 1 + (+S.settings.amPct || 0) / 100, c = 1 + (+S.settings.contingency || 0) / 100; return (r.roles || []).reduce((a, x) => a + (+x.hours || 0) * (+personFor(x.title)?.rate || 0), 0) * am * c; };
 function varianceHTML(d) {
   const rv = d.review, b = +rv.budget, e = rvEstimate(d); if (!b || !e || e.ex <= b || !rv.phases) return '';
   const over = e.ex - b;
   if (rv.overOk) return `<div class="var ok"><i class="fa-solid fa-circle-check"></i><span><b>${money(over)} over the ${money(b)} cap</b> — marked for the client to approve.</span><span class="grow"></span><button class="linkbtn" data-act="rvoverok">Undo</button></div>`;
-  const cands = rv.rows.filter(r => r.on && !r.optional && r.roles).map(r => ({ r, c: rowCost(r) })).sort((x, y) => (x.r.entered - y.r.entered) || y.c - x.c).slice(0, 6);
+  const cands = rv.rows.filter(r => r.on && !r.optional && r.roles && !r.allowance).map(r => ({ r, c: rowCost(r) })).sort((x, y) => (x.r.entered - y.r.entered) || y.c - x.c).slice(0, 6);
   return `<div class="var"><div class="var-h"><i class="fa-solid fa-scale-unbalanced"></i><div><b>${money(over)} over the ${money(b)} cap</b> (${Math.round(over / b * 100)}%)<div class="hint">Decide what to defer, make optional or trim before this goes to the client — nothing is cut automatically.</div></div><span class="grow"></span><button class="btn sm" data-act="rvoverok">Keep it — client to approve</button></div>
     <div class="var-list">${cands.map(({ r, c }) => `<div class="var-it"><span class="grow">${esc(r.name)} <span class="faint">· ${esc(r.phase || '')}${r.tpl ? ' · template' : ''}</span></span><span class="num faint">≈ ${money(c)}</span><button class="linkbtn" data-act="rvdefer" data-id="${r.id}">Defer</button><button class="linkbtn" data-act="rvopt" data-id="${r.id}">Make optional</button></div>`).join('')}</div></div>`;
 }
 function rvFooterHTML(d) {
   const e = rvEstimate(d), b = d.review.budget;
-  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST${e.cont ? ` · incl. ${money(e.cont)} contingency` : ''}${e.optN ? ` · + ${money(e.opt)} optional` : ''}</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
+  return e ? `<div class="rvf-stats"><div><span class="lbl">Estimate</span><b class="num">${money(e.ex)}</b><small>ex GST${e.cont ? ` · incl. ${money(e.cont)} contingency` : ''}${e.optN ? ` · + ${e.optLo !== e.optHi ? mr(e.optLo, e.optHi) : money(e.optLo)} optional${e.optPending ? ' (management to be priced)' : ''}` : ''}</small></div><div><span class="lbl">Hours</span><b class="num">${Math.round(e.hours)}</b></div><div><span class="lbl">Timeline</span><b class="num">${e.weeks}</b><small>weeks</small></div><div><span class="lbl">Margin</span><b class="num ${mClass(e.margin)}">${Math.round(e.margin * 100)}%</b></div>${b ? `<div class="rvf-b ${e.ex > b ? 'warn' : 'ok'}">${e.ex > b ? money(e.ex - b) + ' over' : money(b - e.ex) + ' under'} the ${money(b)} budget</div>` : ''}</div>` : '';
 }
 function rvFooterUpdate() { const el = $('#rvFoot'); if (el && window._draft?.review) el.innerHTML = rvFooterHTML(window._draft); const v = $('#rvVar'); if (v && window._draft?.review) v.innerHTML = varianceHTML(window._draft); }
 function vReview(d) {
@@ -2164,6 +2210,15 @@ function vReview(d) {
   const unverified = on.filter(r => r.on && r.source && !r.verified).length;
   const libOpts = sel => `<option value="">Custom (set hours)</option>` + S.library.map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   const row = r => {
+    if (r.allowance) { const a = r.allowance, fee = +a.mgmtFee || 0; return `<div class="rv-it ${r.on ? '' : 'off'}"><div class="rv-row">
+        <label class="ck"><input type="checkbox" data-rvrow="${r.id}" data-k="on" ${r.on ? 'checked' : ''}><span></span></label>
+        <div class="rv-main"><input class="rv-name" data-rvrow="${r.id}" data-k="name" value="${esc(r.name)}"><div class="rv-src"><span class="prov" style="margin:0">Provisional supplier allowance</span>${r.source ? `<span class="q"><i class="fa-solid fa-quote-left"></i>${esc(r.source)}</span>` : ''}</div>${r.flag ? `<div class="rv-flag">${esc(r.flag)}</div>` : ''}</div>
+        <button class="opt-chip ${r.optional ? 'on' : ''}" data-act="rvopt" data-id="${r.id}">${r.optional ? 'Optional add-on' : 'Base'}</button>
+        <span class="hchip num">${money(a.lo)}–${money(a.hi)}</span></div>
+      <div class="rv-alw"><label class="money-in"><span>low $</span><input class="num" type="number" step="500" data-rvalw="${r.id}" data-k="lo" value="${a.lo}"></label><label class="money-in"><span>high $</span><input class="num" type="number" step="500" data-rvalw="${r.id}" data-k="hi" value="${a.hi}"></label>
+        <label class="money-in"><span>Born management $</span><input class="num" type="number" step="250" data-rvalw="${r.id}" data-k="mgmtFee" value="${fee || ''}" placeholder="pending"></label>
+        <span class="${fee ? 'faint' : 'pend'}">${fee ? `Option ${money(a.lo + fee)}–${money(a.hi + fee)} ex GST` : 'Management fee to be priced'}</span>
+        ${(a.assumptions || []).length ? `<div class="hint" style="width:100%">Assumes: ${esc(a.assumptions.join(' '))}</div>` : ''}</div></div>`; }
     const open = rvOpen.has(r.id), u = r.libId ? unitOf(r.libId) : 'each';
     return `<div class="rv-it ${r.on ? '' : 'off'} ${open ? 'open' : ''}">
       <div class="rv-row">
@@ -2294,13 +2349,14 @@ function revViewModal(id) {
 
 /* ---- step 4: review & send ---- */
 function sowHTML(s, split) {
-  const t = totals(s), st = S.settings, rg = rangeOn(s) ? totalsRange(s, t) : null; let n = 0;
+  const t = totals(s), st = S.settings, rg = anyRanged(s) ? totalsRange(s, t) : null, rgBase = rangeOn(s) ? rg : null; let n = 0;
   const cl = client(s.clientId), co = cl ? { name: cl.legal || cl.name, address: cl.address, abn: cl.abn } : (s.clientCo || {});
   const phRow = (p, i, opt) => {
     const label = opt ? p.name : st.sowNumber && !p.media ? `Phase ${WORDS[n++] || n}: ${p.name}` : p.name;
-    const items = clientItems(p).map(it => it.name + (it.qty > 1 ? ` x ${it.qty}${it.unit ? ' ' + it.unit + (/s$/.test(it.unit) ? '' : 's') : ''}` : ''));
+    const items = clientItems(p).map(it => { const l = it.lines[0]; if (l?.provisional) return `Supplier allowance (provisional): $${money2(l.costLo)} – $${money2(l.costHi)} ex GST, subject to supplier quotes`; if (it.pending && !itemHours(it)) return `${it.name} — to be priced`; return it.name + (it.qty > 1 ? ` x ${it.qty}${it.unit ? ' ' + it.unit + (/s$/.test(it.unit) ? '' : 's') : ''}` : ''); });
+    const al = allowanceState(p), aNote = al ? `<div class="sow-alw">${al.pending ? 'Supplier allowance only — Born production management still to be priced. ' : ''}Provisional range${al.assumptions.length ? '; assumes ' + esc(al.assumptions.map(x => x.replace(/\.$/, '')).join('; ')) : ''}.</div>` : '';
     if (st.sowAM && p.items.some(i => i.kind === 'am' || i.kind === 'wip')) items.push('Account management & WIP meetings');
-    return `<div class="sow-ph"><div class="l"><div class="pn">${esc(label)}</div>${st.sowDesc && p.desc ? `<div class="pd">${esc(p.desc)}</div>` : ''}${items.length ? `<ul class="sil">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div><div class="sfee">${rg && p.ranged ? `${money2(rg.ph[i][0])} – ${money2(rg.ph[i][1])}` : money2(t.phasesClient[i])}</div></div>`;
+    return `<div class="sow-ph"><div class="l"><div class="pn">${esc(label)}</div>${st.sowDesc && p.desc ? `<div class="pd">${esc(p.desc)}</div>` : ''}${items.length ? `<ul class="sil">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${aNote}</div><div class="sfee">${rg && p.ranged ? `${money2(rg.ph[i][0])} – ${money2(rg.ph[i][1])}${al ? `<small>${al.pending ? 'allowance only · to be priced' : 'provisional'}</small>` : ''}` : money2(t.phasesClient[i])}</div></div>`;
   };
   const phases = s.phases.map((p, i) => p.optional ? '' : phRow(p, i)).join('') + (t.optCount ? `<div class="sow-opt-h">Optional add-ons<span>Priced separately — not included in the total</span></div>` + s.phases.map((p, i) => p.optional ? phRow(p, i, true) : '').join('') : '');
   const top = `<div class="sow-top"><div class="sow-logo">${logoHTML()}</div><div class="sow-title"><b>Scope of Work</b><span>${(s.rev || 1) > 1 ? `Rev ${s.rev} · ` : ''}${fmtDate(s._printDate || Date.now())}</span></div></div>
@@ -2309,8 +2365,8 @@ function sowHTML(s, split) {
   ${s.overview ? `<p class="sow-ov">${esc(s.overview)}</p>` : ''}
   ${phases}`;
   const fb = s.feedback, baseNote = fb ? stripRev(st.sowNote) : st.sowNote, notes = fb && s.notes && s.notes === s.notesDefault ? stripRev(s.notes) : s.notes;
-  const note = `<div class="sow-note">${rg ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${fb ? esc(feedbackText(fb)) + (baseNote ? '<br>' : '') : ''}${esc(baseNote)}${t.cont && st.contNote ? '<br>' + esc(st.contNote.replace(/\b10%/, t.contPct + '%')).replace(/\n/g, '<br>') : ''}${notes ? '<br>' + esc(notes).replace(/\n/g, '<br>') : ''}</div>`;
-  const tot = `${rg ? `<div class="sow-tot rng">${t.disc || t.cont ? `<div><span>Subtotal</span><span>${mr2(rg.subLo, rg.subHi)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>${mr2(rg.contLo, rg.contHi)}</span></div>` : ''}<div><span>Total</span><span>${mr2(rg.lo, rg.hi)}</span></div><div><span>(GST)</span><span>${mr2(rg.gstLo, rg.gstHi)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>${mr2(rg.loInc, rg.hiInc)}</span></div></div>` : `<div class="sow-tot">${t.disc || t.cont ? `<div><span>Subtotal</span><span>$${money2(t.sub)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>$${money2(t.cont)}</span></div>` : ''}<div><span>Total</span><span>$${money2(t.ex)}</span></div><div><span>(GST)</span><span>$${money2(t.gst)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>$${money2(t.inc)}</span></div></div>`}`;
+  const note = `<div class="sow-note">${rgBase ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${fb ? esc(feedbackText(fb)) + (baseNote ? '<br>' : '') : ''}${esc(baseNote)}${t.cont && st.contNote ? '<br>' + esc(st.contNote.replace(/\b10%/, t.contPct + '%')).replace(/\n/g, '<br>') : ''}${notes ? '<br>' + esc(notes).replace(/\n/g, '<br>') : ''}</div>`;
+  const tot = `${rgBase ? `<div class="sow-tot rng">${t.disc || t.cont ? `<div><span>Subtotal</span><span>${mr2(rg.subLo, rg.subHi)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>${mr2(rg.contLo, rg.contHi)}</span></div>` : ''}<div><span>Total</span><span>${mr2(rg.lo, rg.hi)}</span></div><div><span>(GST)</span><span>${mr2(rg.gstLo, rg.gstHi)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>${mr2(rg.loInc, rg.hiInc)}</span></div></div>` : `<div class="sow-tot">${t.disc || t.cont ? `<div><span>Subtotal</span><span>$${money2(t.sub)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>$${money2(t.cont)}</span></div>` : ''}<div><span>Total</span><span>$${money2(t.ex)}</span></div><div><span>(GST)</span><span>$${money2(t.gst)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>$${money2(t.inc)}</span></div></div>`}`;
   const sign = `<div class="sow-sign"><div>CLIENT SIGNATURE</div><div>DATE</div></div>
 <div class="sow-terms">${esc(st.terms).replace(/\n/g, '<br>')}</div>`;
   return split ? `<div class="sow-p1">${top}${tot}</div><div class="sow-p2">${note}${sign}</div>` : top + note + tot + sign;
@@ -2323,9 +2379,14 @@ function readiness(s) {
   out.push(!noDesc ? { ok: true, t: 'Every phase has a description' } : { ok: false, t: `${noDesc} phase${noDesc > 1 ? 's' : ''} without a description`, act: '<button class="btn sm" data-act="airewrite">Write them</button>' });
   const orphan = s.phases.flatMap(p => p.items.flatMap(i => i.lines)).filter(l => l.type !== 'ext' && !S.people.find(x => x.id === l.personId)).length;
   if (orphan) out.push({ ok: false, t: `${orphan} line${orphan > 1 ? 's' : ''} assigned to someone no longer on the rate card` });
-  const zero = s.phases.flatMap(p => p.items).filter(i => i.kind !== 'ext' && itemHours(i) === 0).length;
+  const zero = s.phases.flatMap(p => p.items).filter(i => i.kind !== 'ext' && !i.pending && itemHours(i) === 0).length;
   if (zero) out.push({ warn: true, t: `${zero} item${zero > 1 ? 's' : ''} with 0 hours — will show on the scope at no cost` });
   if (s.signals?.budget) out.push(t.ex <= s.signals.budget ? { ok: true, t: `Within the ${money(s.signals.budget)} brief budget` } : { warn: true, t: `${money(t.ex - s.signals.budget)} over the ${money(s.signals.budget)} brief budget`, act: `<button class="btn sm" data-act="aiask" data-q="Fit this estimate to the brief budget of ${money(s.signals.budget)} ex GST.">Fit with AI</button>` });
+  { const priced = s.phases.flatMap(p => p.items.flatMap(i => i.lines)).filter(l => l.provisional && +l.costHi > 0);
+    const agreed = [...(s.allowances || []), ...sentences([s.brief, s.notes === s.notesDefault ? '' : ''].join(' ')).map(x => parseAllowance(x) && { name: 'Allowance in the brief', ...parseAllowance(x) }).filter(Boolean)];
+    const missing = agreed.filter(a => !priced.some(l => +l.costLo === +a.lo && +l.costHi === +a.hi));
+    if (missing.length) out.push({ ok: false, t: `Agreed supplier allowance not priced: ${missing[0].name} (${money(missing[0].lo)}–${money(missing[0].hi)})` });
+    s.phases.forEach(p => { const a = allowanceState(p); if (a?.pending) out.push({ warn: true, t: `${p.name}: Born production management is still to be priced — the quote shows the supplier allowance only` }); }); }
   if (s.feedback) { const c = revConflicts(s); out.push(c.length ? { ok: false, t: `Feedback allowance conflict: ${c[0].where} says “${c[0].text}” but the agreed allowance is “${feedbackText(s.feedback)}”${c.length > 1 ? ` (+${c.length - 1} more)` : ''}`, act: '<button class="btn sm" data-act="fbfix">Fix it</button>' } : { ok: true, t: `Feedback: ${feedbackText(s.feedback)}` }); }
   out.push(t.marginPct >= 0.3 ? { ok: true, t: `Margin ${Math.round(t.marginPct * 100)}%` } : { warn: true, t: `Margin is ${Math.round(t.marginPct * 100)}% — below 30%` });
   return out;
@@ -2547,7 +2608,7 @@ function itemHTML(s, p, it) {
   return `<div class="it ${open ? 'open' : ''} k-${it.kind}">
     <div class="it-row" data-act="itoggle" data-iid="${it.id}">
       <i class="fa-solid fa-chevron-right car"></i>
-      <span class="it-name-wrap">${KIND[it.kind] ? `<span class="trk ${it.kind}">${KIND[it.kind]}</span>` : ''}<input class="it-name" data-f="item.name" ${ids} value="${esc(it.name)}"></span>
+      <span class="it-name-wrap">${KIND[it.kind] ? `<span class="trk ${it.kind}">${KIND[it.kind]}</span>` : ''}<input class="it-name" data-f="item.name" ${ids} value="${esc(it.name)}">${it.pending && !ih ? '<span class="pend">To be priced</span>' : ''}${it.lines.some(l => l.provisional) ? '<span class="prov">Provisional</span>' : ''}</span>
       ${qtyOn ? `<span class="qty"><button class="mini" data-act="qty" ${ids} data-d="-1">−</button><b class="num">${it.qty}</b><span class="faint">${esc(unitLabel(it.unit || L?.unit, it.qty))}</span><button class="mini" data-act="qty" ${ids} data-d="1">+</button></span>` : '<span class="qty"></span>'}
       <span class="avs">${ext ? `<span class="sup">${esc(it.lines[0]?.supplier || 'Supplier')}</span>` : ppl.map(p => av(p)).join('')}</span>
       ${ext ? '<span class="hrs-cell faint">flat fee</span>' : `<span class="hrs-cell"><input class="scrub num" data-scrub data-f="itemh.hours" ${ids} value="${+ih.toFixed(1)}" title="Drag to adjust · click to type"><span class="faint">h</span></span>`}
@@ -2569,6 +2630,9 @@ function intLineHTML(s, p, it, l) {
 }
 function extLineHTML(p, it, l) {
   const ids = A({ pid: p.id, iid: it.id, lid: l.id });
+  if (l.provisional) return `<div class="ln"><span class="av sup-av"><i class="fa-solid fa-truck-fast"></i></span><input class="sup-in" data-f="line.supplier" ${ids} value="${esc(l.supplier)}" placeholder="Supplier">
+    <span class="prov">Provisional allowance</span><label class="lf"><span>low $</span><input class="num" type="number" step="500" data-f="alw.costLo" ${ids} value="${+l.costLo || 0}"></label><label class="lf"><span>high $</span><input class="num" type="number" step="500" data-f="alw.costHi" ${ids} value="${+l.costHi || 0}"></label>
+    <span class="grow"></span><b class="num">${money(+l.costLo || 0)} – ${money(+l.costHi || 0)}</b><button class="ib del" data-act="lndel" ${ids}><i class="fa-solid fa-xmark"></i></button></div>`;
   return `<div class="ln"><span class="av sup-av"><i class="fa-solid fa-truck-fast"></i></span><input class="sup-in" data-f="line.supplier" ${ids} value="${esc(l.supplier)}" placeholder="Supplier">
     <label class="lf"><span>cost $</span><input class="num" type="number" step="100" data-f="line.cost" ${ids} value="${+l.cost || 0}"></label>
     <label class="lf"><span>+</span><input class="num" type="number" data-f="line.markup" ${ids} value="${+l.markup || 0}" style="width:48px"><span>%</span></label>
@@ -3120,7 +3184,9 @@ async function readBrief() {
   let rv = null, err = '';
   if (S.settings.ai) { try { rv = await aiReadBriefV2(d, m => done.set(m)); } catch (e) { err = e.message || String(e); console.error(e); } }
   if (!rv) rv = manualReview(d, S.settings.ai ? { mode: 'local', error: err } : txt.length >= 15 ? { mode: 'local', aiOff: true } : { mode: 'manual' });
-  rv.ext = []; rv.rows.forEach(r => withRoles(r, rv.phases, rv.size)); rv.team = [...new Set([...(rv.team || []), ...suggestTeam(rv.type, rv.size, rv.rows)])];
+  rv.ext = [];
+  if (!rv.rows.some(r => r.allowance)) sentences(txt).filter(x => parseAllowance(x)).slice(0, 2).forEach(x => { const r = allowanceRow(d, x, /optional|add-?on/i.test(x)); if (r) { r.flag = 'From the brief / call notes'; rv.rows.push(r); } });
+  rv.rows.forEach(r => withRoles(r, rv.phases, rv.size)); rv.team = [...new Set([...(rv.team || []), ...suggestTeam(rv.type, rv.size, rv.rows)])];
   rv.calib = calibrate(txt); d.review = rv; if (!d.name && rv.title) d.name = rv.title;
   done(); render(); window.scrollTo(0, 0);
 }
@@ -3286,6 +3352,7 @@ function setField(el) {
   if (obj === 'fb') { const s = cur(); if (!s.feedback) return; s.feedback[key] = key === 'rounds' ? Math.max(0, +v || 0) : v; s.feedback.source = 'manual'; touch(); if (key === 'per') render(); return; }
   if (obj === 'scope') { cur()[key] = val; if (key === 'status') el.className = 'pill st-' + v; touch(); return updateTotals(); }
   if (obj === 'co') { cur().clientCo[key] = v; touch(); return; }
+  if (obj === 'alw') { const it = findItem(d.pid, d.iid), l = it.lines.find(x => x.id === d.lid); l[key] = Math.max(0, +v || 0); l.cost = +l.costLo || 0; it.rLo = +l.costLo || 0; it.rHi = +l.costHi || 0; touch(); return updateTotals(); }
   if (obj === 'irng') { const it = findItem(d.pid, d.iid); it[key] = v === '' ? '' : +v; el.closest('.rng-in')?.classList.toggle('set', isNum(it.rLo) || isNum(it.rHi)); touch(); return updateTotals(); }
   if (obj === 'range') { const s = cur(); s.range = s.range || { on: true, lo: 10, hi: 15 }; s.range[key] = v === '' ? 0 : +v; touch(); render(); return; }
   if (obj === 'phase') { if (key === 'rangeLo' || key === 'rangeHi') { findPhase(d.pid)[key] = v === '' ? '' : +v; touch(); return updateTotals(); } findPhase(d.pid)[key] = val; if (key === 'override') el.classList.toggle('on', isNum(v)); touch(); return updateTotals(); }
@@ -3361,6 +3428,7 @@ function setReview(el) {
     if (k === 'libId') { r.libId = el.value || null; if (r.libId) { r.auto = true; r.hours = libHours(lib(r.libId), r.qty); } return render(); }
     r[k] = el.value; return;
   }
+  if (d.rvalw) { const r = rv.rows.find(x => x.id === d.rvalw); r.allowance[d.k] = el.value === '' ? null : Math.max(0, +el.value || 0); return rvFooterUpdate(); }
   if (d.rvrole) { const r = rv.rows.find(x => x.id === d.rvrole), x = r.roles[+d.i]; if (d.k === 'hours') x.hours = Math.max(0, +el.value || 0); else x.title = el.value; r.auto = false; const hc = el.closest('.rv-it')?.querySelector('.hchip'); if (hc) hc.textContent = hrs(rvHours(r)); return rvFooterUpdate(); }
   if (d.rvext) { const x = rv.ext.find(y => y.id === d.rvext), k = d.k; if (k === 'on') { x.on = el.checked; return render(); } x[k] = ['cost', 'markup'].includes(k) ? +el.value || 0 : el.value; if (k === 'cost') x.costEdited = true; rvFooterUpdate(); }
 }
@@ -3375,6 +3443,7 @@ document.addEventListener('input', e => {
   if (el.dataset.draft) { window._draft[el.dataset.draft] = el.value; if (el.dataset.draft === 'brief' || el.dataset.draft === 'notes') { clearTimeout(window._lc); window._lc = setTimeout(liveChips, 300); } }
   if (el.dataset.rvrow && el.type !== 'checkbox' && el.tagName !== 'SELECT' && el.dataset.k !== 'qty') setReview(el);
   if (el.dataset.rvext && el.type !== 'checkbox' && el.tagName !== 'SELECT') setReview(el);
+  if (el.dataset.rvalw || (el.dataset.rvrole && el.tagName !== 'SELECT')) setReview(el);
   if (el.hasAttribute('data-csearch')) { window._cq = el.value; const pos = el.selectionStart; render(); const n = $('[data-csearch]'); n.focus(); n.setSelectionRange(pos, pos); }
   if (el.hasAttribute('data-search')) { window._q = el.value; const pos = el.selectionStart; render(); const n = $('[data-search]'); n.focus(); n.setSelectionRange(pos, pos); }
 });
@@ -3383,6 +3452,8 @@ document.addEventListener('change', async e => {
   if (d.fc || d.f === 'person.title') setField(el);
   if (view === 'edit' && (d.f === 'line.hours' || d.f === 'itemh.hours' || d.f === 'grph.hours')) { const it = findItem(d.pid, d.iid); if (it && it.kind !== 'am' && it.kind !== 'wip') setTimeout(() => { addAM(cur()); touch(); render(); }, 0); }
   if (d.chgTog) { const [i, j] = d.chgTog.split(':').map(Number); const m = cur().chat[i]; m.changes[j].on = el.checked; touch(); renderAI(); }
+  if (d.rvrole && el.tagName === 'SELECT') setReview(el);
+  if (d.rvalw) render();
   if (d.rv || d.rvteam || (d.rvrow && (el.type === 'checkbox' || el.tagName === 'SELECT' || d.k === 'qty')) || (d.rvext && (el.type === 'checkbox' || el.tagName === 'SELECT'))) setReview(el);
   if (d.settog) { S.settings[d.settog] = el.checked; save(); }
   if (d.pasttog) { const p = S.past.find(x => x.id === d.pasttog); p.off = !el.checked; save(); render(); toast(p.off ? 'Excluded from learning' : 'Included in learning'); }
