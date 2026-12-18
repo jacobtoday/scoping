@@ -526,6 +526,8 @@ table.lib td:first-child{min-width:250px}table.lib td.n{width:56px}table.lib td.
 .var{background:var(--warning-bg);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:13px}.var.ok{display:flex;gap:10px;align-items:center;background:var(--bg-soft)}
 .var-h{display:flex;gap:10px;align-items:flex-start}.var-h>i{color:var(--warning);margin-top:3px}
 .var-list{margin-top:8px;border-top:1px solid rgba(0,0,0,.06)}.var-it{display:flex;gap:12px;align-items:center;padding:6px 0 0 24px}
+.tag.warn{background:var(--warning-bg);color:var(--warning)}.qs-note{display:block;font-size:11.5px;color:var(--t3);margin:-2px 0 4px 4px}
+.qs-x{opacity:.65;text-decoration:line-through;text-decoration-color:var(--t4)}.sugg.qs-c{border-style:dashed}
 .rv-phase{margin-bottom:14px}.tplb{background:var(--bg-soft);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--t2)}.rv-ph-h{display:flex;align-items:center;gap:10px;margin:0 2px 6px;font-size:13.5px}
 .rv-detail.roles{flex-wrap:wrap;gap:8px}.role-row{display:flex;align-items:center;gap:6px}.role-row select{width:200px}.role-row .num{width:74px}
 .linkbtn{color:var(--t2)}
@@ -792,7 +794,7 @@ const SEED_LIBRARY = [
   D('camp-dev', 'Campaign development & look and feel', 'each', ['campaign development', 'look and feel', 'key visual', 'hero visual', 'campaign toolkit'], { design: [0, 20, T.AD], copy: [0, 6, T.CW], production: [0, 4, T.CD] }, 'campaign'),
   D('tv-script', 'TVC / online video script & storyboard', 'script', ['tvc', 'tv script', 'storyboard', 'television', 'tv commercial', 'bvod', 'video script'], { design: [0, 6, T.AD], copy: [0, 10, T.CW], production: [0, 2, T.CD] }, 'campaign'),
   D('radio-script', 'Radio / audio script', 'script', ['radio', 'radio script', 'audio', 'spotify', 'podcast ad'], { copy: [2, 6, T.CW] }, 'campaign'),
-  D('ooh', 'Out of home', 'format', ['ooh', 'out of home', 'out-of-home', 'billboard', 'bus shelter', 'adshel', 'street furniture', 'outdoor', 'digital screens', 'dooh'], { design: [6, 3, T.AD], copy: [2, 0, T.CW], production: [0, 2, T.DES] }, 'campaign'),
+  D('ooh', 'Out of home', 'format', ['ooh', 'out of home', 'out-of-home', 'billboard', 'bus shelter', 'adshel', 'street furniture', 'digital screens', 'dooh'], { design: [6, 3, T.AD], copy: [2, 0, T.CW], production: [0, 2, T.DES] }, 'campaign'),
   D('press', 'Press / print ad', 'format', ['press ad', 'print ad', 'newspaper', 'magazine ad', 'press'], { design: [4, 2, T.AD], copy: [2, 0, T.CW], production: [0, 1.5, T.DES] }, 'campaign'),
   D('display', 'Digital display banners', 'size', ['display', 'banners', 'banner ads', 'digital banners', 'programmatic', 'html5', 'gdn', 'ad sizes'], { design: [6, 0, T.AD], copy: [1, 0, T.CW], production: [0, 1, T.DES] }, 'campaign'),
   D('camp-pos', 'Point of sale / retail', 'item', ['point of sale', 'pos', 'retail', 'in-store', 'shelf talker', 'wobbler', 'counter card'], { design: [4, 2, T.AD], copy: [1, 0.5, T.CW], production: [0, 1, T.DES] }, 'campaign'),
@@ -916,6 +918,11 @@ function migrate1218() {
   const w = S.library.find(x => x.id === 'web-wire'); if (w) w.kw = w.kw.filter(k => k !== 'ux');
   st.mig1218 = true; return true;
 }
+function migrate1218b() {
+  const st = S.settings; if (st.mig1218b) return false;
+  const o = S.library.find(x => x.id === 'ooh'); if (o) o.kw = o.kw.filter(k => k !== 'outdoor');
+  st.mig1218b = true; return true;
+}
 function migrate1216c() {
   const st = S.settings; if (st.mig1216c) return false;
   const oldIds = new Set(['brochure', 'flyer', 'poster', 'stationery', 'ppt', 'social', 'social-tpl', 'social-hdr', 'display', 'web-banner', 'ooh', 'press', 'tv-script', 'radio-script', 'video', 'motion', 'edm', 'landing', 'website', 'logo', 'guidelines', 'signage', 'pullup', 'packaging', 'merch', 'photo-dir', 'dm-mgmt']);
@@ -942,7 +949,7 @@ function normScope(s, d = S) {
 }
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(LS))) || seed(); } catch (e) { S = seed(); }
-try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); } catch (e) { console.error(e); }
+try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); } catch (e) { console.error(e); }
 
 /* ---------------- shared storage (server) ----------------
    The server is the source of truth. localStorage is only an offline cache.
@@ -1027,7 +1034,7 @@ async function connect() {
     if (migrated) { S.scopes = []; S.past = []; }
     j.records.forEach(applyRec);
     linkClients();
-    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); } catch (e) { console.error(e); }
+    try { migrate1215(); migrate1216(); migrate1216b(); migrate1216c(); migrate1218(); migrate1218b(); } catch (e) { console.error(e); }
     SYNC.mode = 'server'; cacheLocal(); render(); push();
     setInterval(poll, 8000);
     window.addEventListener('focus', poll);
@@ -1127,12 +1134,58 @@ function scan(text, list) {
 }
 const detect = text => scan(text, S.library);
 const detectExt = text => scan(text, S.externals);
+/* ---- feedback / revision allowance ----
+   s.feedback = { rounds, per: 'scope' | 'deliverable' | null, across, text, source } — the one source for client-facing revision terms.
+   Estimates without it keep the Settings default (sowNote), as before. */
+const REVW = { ...NUMW, a: 1, an: 1, single: 1 };
+const numWord = n => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
+const REV_RE = /\b(\d+|one|two|three|four|five|a|an|single)\s+(consolidated\s+|combined\s+|round\s+of\s+)?(?:(?:rounds?\s+of\s+(?:changes|amends|amendments|revisions|feedback|edits|refinements))|(?:(?:feedback|amends?|amendment|revision|change)\s+rounds?))([^.\n;]*)/i;
+function parseRevision(text) {
+  const m = String(text || '').match(REV_RE); if (!m) return null;
+  const rounds = /^\d+$/.test(m[1]) ? +m[1] : REVW[m[1].toLowerCase()]; if (!rounds) return null;
+  const tail = m[3] || '', all = m[0];
+  const per = /consolidated|combined|across|in total|overall|for the (whole|entire) (scope|project)/i.test(all) ? 'scope' : /\b(per|each|every|on all)\b/i.test(all) ? 'deliverable' : null;
+  const across = (tail.match(/across\s+(.+)$/i) || [])[1]?.trim() || '';
+  return { rounds, per, across, phrase: all.trim() };
+}
+function feedbackText(f) {
+  if (!f) return '';
+  if (f.text) return f.text;
+  const n = numWord(f.rounds), pl = f.rounds === 1 ? '' : 's';
+  if (f.per === 'scope') return `Includes ${n} consolidated feedback round${pl} across ${f.across || 'the full scope'}.`;
+  if (f.per === 'deliverable') return `Includes ${n} round${pl} of changes per deliverable.`;
+  return `Includes ${n} round${pl} of changes.`;
+}
+/* the confirmed list wins, then the (later) call notes, then the brief */
+function detectFeedback(d, rows) {
+  const srcs = [...(rows || []).filter(r => r.on && (r.entered || r.tpl === undefined)).map(r => [r.name, 'list']), [d.notes, 'call notes'], [d.brief, 'brief']];
+  for (const [t, src] of srcs) {
+    const p = parseRevision(t); if (!p) continue;
+    return { rounds: p.rounds, per: p.per || (src === 'list' ? 'scope' : null), across: p.across, text: '', source: src };
+  }
+  return null;
+}
+/* lines in client-facing text that make a revision promise */
+const revLines = t => String(t || '').split(/\n|(?<=[.!?])\s+/).filter(x => REV_RE.test(x));
+const stripRev = t => String(t || '').split('\n').map(l => l.split(/(?<=[.!?])\s+/).filter(x => !REV_RE.test(x)).join(' ')).filter(l => l.trim() && !/^\*\s*$/.test(l.trim())).join('\n');
+function revConflicts(s) {
+  const f = s.feedback; if (!f) return [];
+  const same = p => p.rounds === f.rounds && (!p.per || !f.per || p.per === f.per);
+  const out = [];
+  const manualNotes = s.notes && s.notes !== s.notesDefault;
+  if (manualNotes) revLines(s.notes).forEach(l => { const p = parseRevision(l); if (p && !same(p)) out.push({ where: 'Scope of Work notes', text: l.trim() }); });
+  [['Overview', s.overview], ...s.phases.map(p => [`${p.name} description`, p.desc])].forEach(([w, t]) => revLines(t).forEach(l => { const p = parseRevision(l); if (p && !same(p)) out.push({ where: w, text: l.trim() }); }));
+  s.phases.forEach(p => clientItems(p).forEach(i => { const p2 = parseRevision(i.name) || (/amends?\s*\((\d+) rounds?\)/i.exec(i.name) && { rounds: +RegExp.$1, per: null }); if (p2 && !same(p2) && !(s.feedback.source === 'list' && normTxt(i.name) === normTxt(p2.phrase))) out.push({ where: `${p.name} deliverables`, text: i.name }); }));
+  return out;
+}
 function signals(text) {
   const t = String(text || ''); let budget = null, weeks = null;
   const b = t.match(/budget[^$\d]{0,40}\$?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?/i) || t.match(/\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m)?[^.\n]{0,30}budget/i);
   if (b) { budget = parseFloat(b[1].replace(/,/g, '')); const u = (b[2] || '').toLowerCase(); if (u === 'k' || u === 'thousand') budget *= 1e3; if (u === 'm' || u === 'million') budget *= 1e6; if (budget < 500) budget = null; }
   const w = t.match(/(\d{1,2})\s*(?:-|to)?\s*(?:\d{1,2}\s*)?(weeks?|wks?|months?)/i);
   if (w) weeks = /mon/i.test(w[2]) ? Math.round(+w[1] * 4.3) : +w[1];
+  if (!budget) { const c = t.match(/(?:cap|budget|fee|spend|investment)[^$\d.]{0,30}(?:aud\s*)?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m)?/i) || t.match(/(?:aud\s*)?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m)?\s*(?:ex(?:cl(?:uding)?)?\.?\s*gst|\+\s*gst|cap|budget)/i); if (c) { budget = parseFloat(c[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6 }[(c[2] || '').toLowerCase()] || 1); if (budget < 500) budget = null; } }
+  if (!weeks) { const ww = t.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\s-]+(weeks?|months?)\b/i); if (ww) weeks = /mon/i.test(ww[2]) ? Math.round(NUMW[ww[1].toLowerCase()] * 4.3) : NUMW[ww[1].toLowerCase()]; }
   return { budget, weeks };
 }
 const sentences = t => String(t || '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/).map(s => s.trim()).filter(Boolean);
@@ -1221,7 +1274,7 @@ function genPhaseDesc(s, p, v = 0) {
     delivery: [`This phase covers ${list}, managed by our team to make sure everything lands on time and on budget.`, `We manage ${list} end to end so the work reaches the right people.`],
   }[k];
   let out = T[v % T.length];
-  if (p.items.some(i => /feedback round|round of (changes|feedback|amends)|rounds? of (changes|feedback|amends)/i.test(i.name))) out = out.replace(/ Each asset is crafted, reviewed and refined with two rounds of changes\./, ' Feedback rounds are as listed.');
+  if (s.feedback || p.items.some(i => /feedback round|round of (changes|feedback|amends)|rounds? of (changes|feedback|amends)/i.test(i.name))) out = out.replace(/ Each asset is crafted, reviewed and refined with two rounds of changes\./, s.feedback ? '' : ' Feedback rounds are as listed.');
   if (p.optional) out = `Optional add-on covering ${list}. Priced separately and not included in the project total.`;
   return out;
 }
@@ -1671,7 +1724,7 @@ function addAM(s) {
 function buildScope(d) {
   const rv = d.review, t = tpl(rv.type), size = rv.size, team = rv.team;
   const factor = S.settings.calibrate && d.applyCal !== false ? (rv.calib?.factor || 1) : 1;
-  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, assumptions: [...(rv.assumptions || []), ...(rv.overOk && rv.budget ? [`Estimate is over the ${money(rv.budget)} cap — client to approve the variance`] : []), ...rv.rows.filter(r => r.flag === 'Deferred to fit the budget').map(r => `Deferred to fit the budget: ${r.name}`)] };
+  const s = { id: uid(), name: d.name || rv.title || 'Untitled estimate', client: d.client, brief: d.brief, status: 'draft', created: Date.now(), updated: Date.now(), contingency: +S.settings.contingency || 0, discount: 0, notes: S.settings.notes, overview: '', phases: [], signals: { budget: rv.budget, weeks: rv.weeks }, weeks: rv.weeks, team, type: rv.type, size, calib: rv.calib, clientId: d.clientId || null, clientCo: { name: d.client || '', address: '', abn: '' }, detected: rv.rows.filter(r => r.on && r.libId).map(r => r.libId), aiUsed: rv.ai, feedback: rv.feedback || detectFeedback(d, rv.rows) || undefined, notesDefault: S.settings.notes, assumptions: [...(rv.assumptions || []), ...(rv.overOk && rv.budget ? [`Estimate is over the ${money(rv.budget)} cap — client to approve the variance`] : []), ...rv.rows.filter(r => r.flag === 'Deferred to fit the budget').map(r => `Deferred to fit the budget: ${r.name}`)] };
   if (rv.phases?.length) {
     s.types = rv.types || [];
     const list = rv.phases.map((n, k) => newPhase(n, k)), byName = n => list.find(p => p.name === n) || list[0];
@@ -2019,11 +2072,35 @@ function vNew() {
     <aside class="nb-side"><div class="lbl">Spotted in the notes & brief</div><div id="livechips"><p class="hint">Deliverables, budget and timing appear here as you type.</p></div></aside>
   </div>`];
 }
+/* what the intake panel shows: active budget/timeline and which mentions to offer */
+const SUPERSEDE_RE = /supersede|latest|now (is|are)|updated|revised|instead|replac|hard cap|changed|no longer|overrides?/i;
+const MAYBE_RE = /\b(possible|possibly|maybe|might|potential(ly)?|could|optional|tbc|tbd|consider(ing)?|if (budget|time) allows|nice to have)\b/i;
+function quickSignals(d) {
+  const sb = signals(d.brief), sn = signals(d.notes), noteWins = SUPERSEDE_RE.test(d.notes || '');
+  const pick = (k, entered, unit) => {
+    if (+entered) return { value: +entered, src: 'set by you' };
+    if (sn[k] && sb[k] && sn[k] !== sb[k]) return noteWins ? { value: sn[k], src: 'call notes', note: `supersedes ${unit(sb[k])} in the brief` } : { value: sn[k], src: 'call notes', confirm: true, note: `brief says ${unit(sb[k])} — confirm which applies` };
+    const v = sn[k] || sb[k]; return v ? { value: v, src: sn[k] ? 'call notes' : 'brief' } : null;
+  };
+  const budget = pick('budget', d.budget, money), weeks = pick('weeks', d.weeks, v => `${v} weeks`);
+  const txt = contextText(d), have = new Set(detect(d.delText || '').map(m => m.id)), ex = normTxt(exclText(d));
+  const dels = detect(txt).map(m => {
+    const L = lib(m.id), sent = sentenceAt(txt, m.at), keys = [L.name, ...L.kw].map(normTxt).filter(k => k.length > 3);
+    if (EXCL_CUE.test(sent) || keys.some(k => ex.includes(k))) return { m, state: 'dropped', why: sent };
+    if (have.has(m.id) || parseDelText(d.delText).some(x => keys.some(k => normTxt(x.name).includes(k)))) return { m, state: 'have' };
+    if (MAYBE_RE.test(sent)) return { m, state: 'confirm', why: sent };
+    return { m, state: 'add' };
+  });
+  return { budget, weeks, dels };
+}
 function liveChips() {
   const el = $('#livechips'); if (!el) return;
   const dr = window._draft, b = contextText(dr || {}); if (!b || b.length < 20) { el.innerHTML = '<p class="hint">Deliverables, budget and timing appear here as you type.</p>'; return; }
-  const have = new Set(detect(dr.delText || '').map(m => m.id)), d = detect(b), x = detectExt(b), sg = signals(b);
-  el.innerHTML = `<div class="tags col">${d.map(m => have.has(m.id) ? `<span class="tag"><i class="fa-solid fa-check"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span>` : `<button class="sugg" data-act="dquick" data-id="${m.id}" data-q="${m.qty}" title="Add to deliverables"><i class="fa-solid fa-plus"></i>${esc(lib(m.id).name)}${m.qty > 1 ? ' ×' + m.qty : ''}</button>`).join('')}${x.map(m => `<span class="tag"><i class="fa-solid fa-arrow-up-right-from-square"></i>${esc(extLib(m.id).name)}</span>`).join('')}${sg.budget ? `<span class="tag"><i class="fa-solid fa-dollar-sign"></i>${money(sg.budget)}</span>` : ''}${sg.weeks ? `<span class="tag"><i class="fa-regular fa-clock"></i>${sg.weeks} weeks</span>` : ''}${!d.length && !x.length ? '<span class="hint">Nothing yet</span>' : ''}</div>${d.some(m => !have.has(m.id)) ? '<p class="hint" style="margin-top:8px">Tap to add to your list. The AI does a fuller read when you continue.</p>' : ''}`;
+  const q = quickSignals(dr), nm = m => esc(lib(m.id).name) + (m.qty > 1 ? ' ×' + m.qty : '');
+  const sig = (x, icon, fmt) => x ? `<span class="tag ${x.confirm ? 'warn' : ''}" title="${esc(x.note || '')}"><i class="${icon}"></i>${fmt(x.value)} <span class="faint">· ${esc(x.src)}${x.confirm ? ' · confirm' : ''}</span></span>${x.note ? `<span class="qs-note">${esc(x.note)}</span>` : ''}` : '';
+  el.innerHTML = `<div class="tags col">${sig(q.budget, 'fa-solid fa-dollar-sign', v => money(v))}${sig(q.weeks, 'fa-regular fa-clock', v => v + ' weeks')}
+    ${q.dels.map(({ m, state, why }) => state === 'have' ? `<span class="tag"><i class="fa-solid fa-check"></i>${nm(m)}</span>` : state === 'dropped' ? `<span class="tag qs-x" title="${esc(why || '')}"><i class="fa-solid fa-ban"></i>${nm(m)} <span class="faint">· dropped / excluded</span></span>` : state === 'confirm' ? `<button class="sugg qs-c" data-act="dquick" data-id="${m.id}" data-q="${m.qty}" title="${esc(why || '')}"><i class="fa-regular fa-circle-question"></i>${nm(m)} · confirm</button>` : `<button class="sugg" data-act="dquick" data-id="${m.id}" data-q="${m.qty}" title="Add to deliverables"><i class="fa-solid fa-plus"></i>${nm(m)}</button>`).join('')}
+    ${!q.dels.length && !q.budget && !q.weeks ? '<span class="hint">Nothing yet</span>' : ''}</div>${q.dels.some(x => x.state === 'add' || x.state === 'confirm') ? '<p class="hint" style="margin-top:8px">Tap to add to your list. The AI does a fuller read when you continue.</p>' : ''}`;
 }
 function highlightBrief(brief, rows) {
   const ranges = []; const low = brief.toLowerCase();
@@ -2231,7 +2308,8 @@ function sowHTML(s, split) {
   <div class="sow-head"><span>${esc(s.name)}</span><span>Fee</span></div>
   ${s.overview ? `<p class="sow-ov">${esc(s.overview)}</p>` : ''}
   ${phases}`;
-  const note = `<div class="sow-note">${rg ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${esc(st.sowNote)}${t.cont && st.contNote ? '<br>' + esc(st.contNote.replace(/\b10%/, t.contPct + '%')).replace(/\n/g, '<br>') : ''}${s.notes ? '<br>' + esc(s.notes).replace(/\n/g, '<br>') : ''}</div>`;
+  const fb = s.feedback, baseNote = fb ? stripRev(st.sowNote) : st.sowNote, notes = fb && s.notes && s.notes === s.notesDefault ? stripRev(s.notes) : s.notes;
+  const note = `<div class="sow-note">${rg ? esc((s.phases.every(p => p.ranged) ? 'Fees are shown as an estimated range.' : 'Phases shown with a range are estimates.') + ' The final fee will be confirmed once scope is locked.') + '<br>' : ''}${fb ? esc(feedbackText(fb)) + (baseNote ? '<br>' : '') : ''}${esc(baseNote)}${t.cont && st.contNote ? '<br>' + esc(st.contNote.replace(/\b10%/, t.contPct + '%')).replace(/\n/g, '<br>') : ''}${notes ? '<br>' + esc(notes).replace(/\n/g, '<br>') : ''}</div>`;
   const tot = `${rg ? `<div class="sow-tot rng">${t.disc || t.cont ? `<div><span>Subtotal</span><span>${mr2(rg.subLo, rg.subHi)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>${mr2(rg.contLo, rg.contHi)}</span></div>` : ''}<div><span>Total</span><span>${mr2(rg.lo, rg.hi)}</span></div><div><span>(GST)</span><span>${mr2(rg.gstLo, rg.gstHi)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>${mr2(rg.loInc, rg.hiInc)}</span></div></div>` : `<div class="sow-tot">${t.disc || t.cont ? `<div><span>Subtotal</span><span>$${money2(t.sub)}</span></div>` : ''}${t.disc ? `<div><span>Discount</span><span>−$${money2(t.disc)}</span></div>` : ''}${t.cont ? `<div><span>Contingency allowance (${t.contPct}%)</span><span>$${money2(t.cont)}</span></div>` : ''}<div><span>Total</span><span>$${money2(t.ex)}</span></div><div><span>(GST)</span><span>$${money2(t.gst)}</span></div><div class="g"><span>Grand Total $ (AUD)</span><span>$${money2(t.inc)}</span></div></div>`}`;
   const sign = `<div class="sow-sign"><div>CLIENT SIGNATURE</div><div>DATE</div></div>
 <div class="sow-terms">${esc(st.terms).replace(/\n/g, '<br>')}</div>`;
@@ -2248,6 +2326,7 @@ function readiness(s) {
   const zero = s.phases.flatMap(p => p.items).filter(i => i.kind !== 'ext' && itemHours(i) === 0).length;
   if (zero) out.push({ warn: true, t: `${zero} item${zero > 1 ? 's' : ''} with 0 hours — will show on the scope at no cost` });
   if (s.signals?.budget) out.push(t.ex <= s.signals.budget ? { ok: true, t: `Within the ${money(s.signals.budget)} brief budget` } : { warn: true, t: `${money(t.ex - s.signals.budget)} over the ${money(s.signals.budget)} brief budget`, act: `<button class="btn sm" data-act="aiask" data-q="Fit this estimate to the brief budget of ${money(s.signals.budget)} ex GST.">Fit with AI</button>` });
+  if (s.feedback) { const c = revConflicts(s); out.push(c.length ? { ok: false, t: `Feedback allowance conflict: ${c[0].where} says “${c[0].text}” but the agreed allowance is “${feedbackText(s.feedback)}”${c.length > 1 ? ` (+${c.length - 1} more)` : ''}`, act: '<button class="btn sm" data-act="fbfix">Fix it</button>' } : { ok: true, t: `Feedback: ${feedbackText(s.feedback)}` }); }
   out.push(t.marginPct >= 0.3 ? { ok: true, t: `Margin ${Math.round(t.marginPct * 100)}%` } : { warn: true, t: `Margin is ${Math.round(t.marginPct * 100)}% — below 30%` });
   return out;
 }
@@ -2275,6 +2354,7 @@ function sendModal() {
       const x = e.target.closest('[data-x]')?.dataset.x;
       if (x === 'close') close();
       if (x === 'pdf') { exportPDF(); }
+      if (x === 'sent' && revConflicts(s).length && !m._fbOk) { m._fbOk = true; toast('The feedback allowance conflicts with the notes — fix it, or click Mark as sent again to send anyway'); return; }
       if (x === 'sent') { histMark(); s.status = 'sent'; const n = saveRevision(s, 'Sent to client'); touch(); draw(m); render(); toast(`Marked as sent · saved as Rev ${n}`); }
       if (e.target.closest('[data-act]')) setTimeout(() => { close(); }, 0);
     });
@@ -2362,6 +2442,7 @@ function vEdit() {
       <div class="ov"><div class="lbl">Overview</div><textarea class="ghost-area" data-auto data-f="scope.overview" placeholder="Opening paragraph for the Scope of Work">${esc(s.overview)}</textarea></div>
       ${s.phases.map((p, i) => phaseHTML(s, p, i)).join('')}
       <button class="add-phase" data-act="addphase"><i class="fa-solid fa-plus"></i>Add phase</button>
+      <div class="ov"><div class="lbl">Feedback allowance</div>${s.feedback ? `<div class="row fb-row" style="gap:8px;flex-wrap:wrap;align-items:center"><input class="in num" style="width:60px" type="number" min="0" data-f="fb.rounds" value="${s.feedback.rounds}"><select class="in" style="width:auto" data-fc="fb.per"><option value="scope" ${s.feedback.per === 'scope' ? 'selected' : ''}>consolidated, across</option><option value="deliverable" ${s.feedback.per === 'deliverable' ? 'selected' : ''}>per deliverable</option><option value="" ${!s.feedback.per ? 'selected' : ''}>round(s), unspecified</option></select>${s.feedback.per === 'scope' ? `<input class="in" style="width:220px" data-f="fb.across" value="${esc(s.feedback.across || '')}" placeholder="the full scope">` : ''}<input class="in grow" data-f="fb.text" value="${esc(s.feedback.text || '')}" placeholder="${esc(feedbackText({ ...s.feedback, text: '' }))}" title="Wording on the Scope of Work — leave blank to use the generated line"><span class="hint">${s.feedback.source && s.feedback.source !== 'manual' ? 'From the ' + esc(s.feedback.source) : 'Set by you'} · <button class="linkbtn" data-act="fbset">use Settings default</button></span></div>` : `<div class="hint">Using the Settings default: “${esc(S.settings.sowNote)}” <button class="linkbtn" data-act="fbset">Set for this estimate</button></div>`}</div>
       <div class="ov"><div class="lbl">Notes on the Scope of Work</div><textarea class="ghost-area" data-auto data-f="scope.notes">${esc(s.notes)}</textarea></div>
     </div>
     ${UI.ai ? `<aside class="ai-panel" id="aiPanel">${aiPanelHTML(s)}</aside>` : ''}
@@ -3084,6 +3165,8 @@ const ACT = {
   rvline: a => { const el = document.getElementById('bl-' + a.dataset.l); if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },
   revsave: () => revSaveModal(),
   revview: a => revViewModal(a.dataset.id),
+  fbfix: () => { const s = cur(); if (!s?.feedback) return; histMark(); s.notes = stripRev(s.notes); if (s.overview) s.overview = stripRev(s.overview); s.phases.forEach(p => { if (p.desc && revLines(p.desc).length) p.desc = genPhaseDesc(s, p); }); touch(); render(); toast('Removed the conflicting revision wording'); },
+  fbset: () => { const s = cur(); histMark(); s.feedback = s.feedback ? undefined : { rounds: 2, per: 'deliverable', across: '', text: '', source: 'manual' }; touch(); render(); },
   phopt: a => { const p = findPhase(a.dataset.pid); histMark(); p.optional = !p.optional; touch(); render(); toast(p.optional ? `${p.name} is now an optional add-on, priced outside the total` : `${p.name} is back in the total`); },
   phrange: a => { const p = findPhase(a.dataset.pid); histMark(); p.ranged = !p.ranged; touch(); render(); toast(p.ranged ? `${p.name} quoted as a range` : `${p.name} back to a fixed price`); },
   rngall: a => {
@@ -3200,6 +3283,7 @@ function setField(el) {
   const [obj, key] = (el.dataset.f || el.dataset.fc).split('.'); const v = el.value, d = el.dataset;
   const numKeys = ['hours', 'contingency', 'discount', 'gst', 'round', 'amPct', 'amMin', 'wipHours', 'markup', 'cost', 'weeks', 'base', 'per', 'minScale'];
   const val = numKeys.includes(key) ? (v === '' ? 0 : +v) : v;
+  if (obj === 'fb') { const s = cur(); if (!s.feedback) return; s.feedback[key] = key === 'rounds' ? Math.max(0, +v || 0) : v; s.feedback.source = 'manual'; touch(); if (key === 'per') render(); return; }
   if (obj === 'scope') { cur()[key] = val; if (key === 'status') el.className = 'pill st-' + v; touch(); return updateTotals(); }
   if (obj === 'co') { cur().clientCo[key] = v; touch(); return; }
   if (obj === 'irng') { const it = findItem(d.pid, d.iid); it[key] = v === '' ? '' : +v; el.closest('.rng-in')?.classList.toggle('set', isNum(it.rLo) || isNum(it.rHi)); touch(); return updateTotals(); }
@@ -3287,6 +3371,7 @@ document.addEventListener('input', e => {
   if (el.dataset.draft === 'client') { const h = $('#clientHint'); if (h) h.innerHTML = clientHint(el.value); }
   if (el.dataset.del) { const x = window._draft.dels.find(y => y.id === el.dataset.del), k = el.dataset.k; if (k === 'qty') x.qty = Math.max(1, Math.round(+el.value || 1)); else x[k] = el.value; if (k === 'name') { const L = S.library.find(y => normTxt(y.name) === normTxt(el.value)); x.libId = L ? L.id : null; } }
   if (el.dataset.draft === 'delText') { window._draft.delText = el.value; clearTimeout(window._dp); window._dp = setTimeout(() => { const p = $('#delprev'); if (p) p.innerHTML = delPreview(window._draft); liveChips(); }, 250); }
+  if (el.dataset.draft === 'budget' || el.dataset.draft === 'weeks') { window._draft[el.dataset.draft] = el.value; liveChips(); }
   if (el.dataset.draft) { window._draft[el.dataset.draft] = el.value; if (el.dataset.draft === 'brief' || el.dataset.draft === 'notes') { clearTimeout(window._lc); window._lc = setTimeout(liveChips, 300); } }
   if (el.dataset.rvrow && el.type !== 'checkbox' && el.tagName !== 'SELECT' && el.dataset.k !== 'qty') setReview(el);
   if (el.dataset.rvext && el.type !== 'checkbox' && el.tagName !== 'SELECT') setReview(el);
